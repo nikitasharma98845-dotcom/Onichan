@@ -6,12 +6,14 @@ Telegram bot (`bot_src/bot.py`, ~120 modules) with a Flask web panel, plus a pnp
 
 ### Bot (Python 3.14)
 - `bash scripts/run-bot.sh` — start the bot on the workspace-local CPython 3.14 (this is what the `Onichan Bot` workflow and the production run command execute). The first log line prints the interpreter version.
-- `bash scripts/setup-python314.sh` — (re)provision the toolchain: downloads the pinned python-build-standalone CPython 3.14 into `.python/`, syncs `.venv/` from `uv.lock`, precompiles bytecode. Idempotent (~1 s when nothing changed). Runs automatically from `scripts/post-merge.sh` and as the production build step.
+- `bash scripts/setup-python314.sh` — (re)provision the toolchain: downloads pinned CPython 3.14 into `.python/`, syncs `.venv/` from `uv.lock`, precompiles bytecode, and provisions integrity-pinned slim Hermes source at `runtime/hermes/`. Idempotent; runs from the post-merge script and production build.
 - `scripts/uv314.sh add <pkg>` / `remove <pkg>` / `lock` — manage Python dependencies. **Do not use the Replit Packages pane or plain `uv add`/`pip install` for the bot**: they target Replit's 3.11 environment (`.pythonlibs`), which the bot does not use.
 - `scripts/uv314.sh run python -c "..."` — run anything inside the 3.14 venv.
 - Dev workflow runs with `BOT_DISABLE_POLLING=1` (the published bot owns Telegram polling on the live token) and `PORT=3000` for the panel.
 - Required env: `BOT_TOKEN`, `OWNER_ID`, `SESSION_SECRET`; optional per-feature keys (see `bot_src/modules/*`).
-- `/agent` is a tool-free managed Claude chat, restricted to the exact `OWNER_ID` in private chats. `/agent_reset` clears context; `/agent_exit` ends chat mode. It uses the configured Anthropic integration directly, not Hermes. History is RAM-only. Agent text handlers stop propagation to unrelated handlers in later Telegram handler groups.
+- `/agent` uses genuine Nous Hermes with managed Anthropic `claude-sonnet-5`, restricted to the exact `OWNER_ID` in private chats. It understands JPEG/PNG/WebP photos and provides review-only source/ZIP downloads through natural requests or `/agent_code <task>`. No generated output is executed or used for project edits.
+- Hermes runs in a clean temporary subprocess with zero tools, no plugins/MCP/default context, no persisted sessions/trajectories, no payload logs, and fail-closed tool dispatch. Never replace it with a silently relabeled direct-Claude fallback or expose other bot features/credentials. Do not start a second Hermes Telegram gateway.
+- `/agent_reset` and `/agent_exit` cancel outstanding work and clear bounded RAM-only text/image history; exit also stops capture. Active-session text and unsupported media stop propagation, not just valid images. The runtime is provisioned from a checksum-pinned official archive; keep old Hermes installs/caches excluded and the new `runtime/hermes/` included in publishing.
 
 ### Node workspace
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)

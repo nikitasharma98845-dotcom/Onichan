@@ -21641,8 +21641,13 @@ def main():
                 try:
                     from flask import Flask as _F5
                     _a = _F5("h5k")
-                    _a.route("/ping")(lambda: ("OK", 200))
-                    _a.route("/")(lambda: ("OK", 200))
+                    def _health_ok():
+                        return "OK", 200
+                    _a.add_url_rule("/ping", "health_ping", _health_ok)
+                    _a.add_url_rule("/", "health_root", _health_ok)
+                    # The temporary listener still owns this port when the
+                    # main panel uses a different port. Hand it over first.
+                    _stop_early_health_srv(5000)
                     try:
                         from waitress import serve as _ws
                         _ws(_a, host="0.0.0.0", port=5000)
@@ -21851,8 +21856,8 @@ def main():
         group=-1,
     )
 
-    # Register before the other group=0 message handlers so text during an
-    # explicitly opened owner-only Claude session is not consumed elsewhere.
+    # Register before other group=0 handlers so an owner-only Hermes session's
+    # text and photos cannot be consumed by unrelated bot features.
     from modules.agent_chat import register_agent_handlers
     register_agent_handlers(application)
 

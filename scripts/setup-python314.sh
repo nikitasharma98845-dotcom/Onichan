@@ -59,7 +59,13 @@ log "syncing $PY314_VENV from uv.lock"
 uv sync --locked --no-dev --python "$PY314_BIN" $COMPILE_FLAG
 
 # -----------------------------------------------------------------------------
-# 3. Sanity check
+# 3. Verified, slim Hermes runtime (never installs or starts a Hermes gateway)
+# -----------------------------------------------------------------------------
+log "provisioning pinned Hermes source"
+"$PY314_VENV_PY" "$ROOT/scripts/setup-hermes-runtime.py"
+
+# -----------------------------------------------------------------------------
+# 4. Sanity check
 # -----------------------------------------------------------------------------
 "$PY314_VENV_PY" - <<'EOF'
 import platform, sys

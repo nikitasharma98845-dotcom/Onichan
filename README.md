@@ -55,18 +55,51 @@ published bot for Telegram updates.
 
 ## Python dependencies
 
-### Owner-only Claude chat
+### Owner-only Hermes photo and code assistant
 
 In a private Telegram chat, the configured `OWNER_ID` can use:
 
-- `/agent` — open a text-chat session, or `/agent <question>` to ask immediately.
-- `/agent_reset` — clear the current conversation.
-- `/agent_exit` — end chat mode and clear its history.
+- `/agent` — open a session, or `/agent <question>` to ask immediately.
+- Send a photo or JPEG/PNG/WebP image document to describe it or read visible
+  text. Add a caption to ask a specific question. Text follow-ups can refer to
+  recent images.
+- Ask naturally for code, or use `/agent_code <task>`, to receive an explained
+  source-file download or a small ZIP. An image caption can also begin with
+  `/agent_code <task>`. After sending an image, `/agent_code` asks for code
+  based on the recent image/request, or asks for clarification if needed.
+- `/agent_reset` — clear text/image context and discard outstanding work.
+- `/agent_exit` — also end agent capture. Other bot commands remain separate.
 
-This command calls Replit-managed Claude directly. It has no shell, file, or
-other tools and does not use the installed Hermes gateway. History is kept only
-in memory and is lost when the bot restarts. The managed Anthropic integration
-must be configured in the bot's runtime environment.
+**Generated code is for review only.** It is never executed, imported, rendered,
+installed, or used to edit this project. Hermes has zero tools: no shell,
+filesystem tools, browser, scheduling, delegation, connectors, or MCP. It does
+not use a second Telegram gateway. Unsafe or unclear code requests may return
+an explanation without a download.
+
+Uploads are limited to 5 MiB and 20 million decoded pixels; animations and
+malformed images are rejected. Images are metadata-free, resized JPEGs for
+model input. RAM-only history retains at most 20 messages, 60,000 text characters,
+and two recent images; oldest complete turns are dropped when limits are reached.
+No conversations, images, or generated code are written to Hermes databases,
+logs, or download files. Reset, exit, and shutdown clear that history.
+
+Code bundles contain at most eight safe UTF-8 source/text files, with per-file
+and total byte limits. Invalid, oversized, truncated, or unsafe generated
+bundles fail explicitly rather than silently producing a partial download.
+There is one request at a time, a 150-second overall runtime timeout, bounded
+retries, and no fallback falsely labeled as Hermes.
+
+The official Nous Hermes source is pinned by commit, archive checksum, and
+source manifest. `scripts/setup-hermes-runtime.py` reproducibly builds
+`runtime/hermes/` as part of `scripts/setup-python314.sh`; startup verifies the
+source again. The managed Anthropic integration must be available to the bot's
+runtime. Hermes uses its native Anthropic/image conversation path with the
+existing `claude-sonnet-5` model, in a clean temporary worker process.
+
+The old `.hermes-agent` and `.hermes-home` directories remain untouched and
+excluded from publishing. Only the slim generated runtime and locked project
+dependencies are included. Publishing is a separate user action; the final
+image size and production Telegram delivery can only be confirmed after it.
 
 The Python dependencies are declared in `pyproject.toml` and locked in
 `uv.lock`. Use the wrapper so commands target the project's Python 3.14

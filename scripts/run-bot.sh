@@ -16,6 +16,10 @@ if [ ! -x "$PY314_BIN" ] || [ ! -x "$PY314_VENV_PY" ] ||
   bash "$ROOT/scripts/setup-python314.sh" --no-compile >&2
 fi
 
+# Usually provisioned by the build; validates the pin and self-heals fresh
+# checkouts without using the old .hermes-agent/.hermes-home installations.
+"$PY314_VENV_PY" "$ROOT/scripts/setup-hermes-runtime.py" >&2
+
 export PYTHONPATH="$ROOT/bot_src"
 export PYTHONUNBUFFERED=1
 exec "$PY314_VENV_PY" "$ROOT/bot_main.py" "$@"
