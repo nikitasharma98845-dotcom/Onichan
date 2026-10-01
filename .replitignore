@@ -3,3 +3,13 @@
 
 # No need to store the pnpm store twice.
 .local
+
+# Build/download caches are not runtime dependencies. Keep .venv, .python,
+# and node_modules in the image: the bot/API use those directly.
+.cache
+.git
+
+# /agent calls managed Claude directly; these independent Hermes installations
+# are development-only and must not inflate the published bot image.
+.hermes-agent
+.hermes-home
