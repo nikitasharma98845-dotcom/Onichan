@@ -4016,6 +4016,9 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 /approve · /premium · /ban · /unban
 /addadmin · /genkey · /keys · /broadcast
 {sep}"""
+
+    if user.id == OWNER_ID and OWNER_ID > 0:
+        text += "\n🤖 <b>OWNER AI</b>\n/agent — private Claude text chat\n"
     
     text += f"""
 📞 @{SUPPORT_USERNAME} | 📢 @{CHANNEL_USERNAME}"""
@@ -21845,6 +21848,11 @@ def main():
         TypeHandler(Update, _passive_user_upsert, block=False),
         group=-1,
     )
+
+    # Register before the other group=0 message handlers so text during an
+    # explicitly opened owner-only Claude session is not consumed elsewhere.
+    from modules.agent_chat import register_agent_handlers
+    register_agent_handlers(application)
 
     # Add handlers
     # ── Custodial Wallet Commands ─────────────────────────────────────

@@ -1,1 +1,1 @@
-{"pid": 9914, "updated_at": "2026-10-01T12:54:00.320896+00:00", "monotonic": 9322.8924909, "start_time": 1790855546.1394587, "mem": {"rss_kib": 310496, "mem_total_kib": 16400684, "mem_available_kib": 11788640, "swap_used_kib": 0}, "loop_tick_socket": true, "loop_tick_tcp_port": null}
+{"pid": 9914, "updated_at": "2026-10-01T13:08:00.709288+00:00", "monotonic": 10163.28105637, "start_time": 1790855546.1394587, "mem": {"rss_kib": 310456, "mem_total_kib": 16400684, "mem_available_kib": 11583504, "swap_used_kib": 0}, "loop_tick_socket": true, "loop_tick_tcp_port": null}
