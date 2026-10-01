@@ -1,6 +1,6 @@
 {
 "https://openrouter.ai/api/v1/models":{
-"ts":1790859179.5653324,
+"ts":1790860379.9756982,
 "caps":{
 "openai/gpt-6.1-sol-pro":{
 "supports_reasoning":true,

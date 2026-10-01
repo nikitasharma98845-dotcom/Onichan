@@ -21805,6 +21805,8 @@ def main():
             print(f"⚠️ Pyrogram startup error: {_pe}")
 
     async def _on_shutdown(app):
+        from modules.agent_chat import close_agent_client
+        await close_agent_client()
         # Cleanly close the Pyrogram client so its session file isn't left mid-write
         try:
             await pyro_uploader.stop()

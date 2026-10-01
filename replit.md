@@ -11,6 +11,7 @@ Telegram bot (`bot_src/bot.py`, ~120 modules) with a Flask web panel, plus a pnp
 - `scripts/uv314.sh run python -c "..."` — run anything inside the 3.14 venv.
 - Dev workflow runs with `BOT_DISABLE_POLLING=1` (the published bot owns Telegram polling on the live token) and `PORT=3000` for the panel.
 - Required env: `BOT_TOKEN`, `OWNER_ID`, `SESSION_SECRET`; optional per-feature keys (see `bot_src/modules/*`).
+- `/agent` is a tool-free managed Claude chat, restricted to the exact `OWNER_ID` in private chats. `/agent_reset` clears context; `/agent_exit` ends chat mode. It uses the configured Anthropic integration directly, not Hermes. History is RAM-only. Agent text handlers stop propagation to unrelated handlers in later Telegram handler groups.
 
 ### Node workspace
 - `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)

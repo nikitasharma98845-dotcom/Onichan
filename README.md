@@ -55,6 +55,19 @@ published bot for Telegram updates.
 
 ## Python dependencies
 
+### Owner-only Claude chat
+
+In a private Telegram chat, the configured `OWNER_ID` can use:
+
+- `/agent` — open a text-chat session, or `/agent <question>` to ask immediately.
+- `/agent_reset` — clear the current conversation.
+- `/agent_exit` — end chat mode and clear its history.
+
+This command calls Replit-managed Claude directly. It has no shell, file, or
+other tools and does not use the installed Hermes gateway. History is kept only
+in memory and is lost when the bot restarts. The managed Anthropic integration
+must be configured in the bot's runtime environment.
+
 The Python dependencies are declared in `pyproject.toml` and locked in
 `uv.lock`. Use the wrapper so commands target the project's Python 3.14
 environment:

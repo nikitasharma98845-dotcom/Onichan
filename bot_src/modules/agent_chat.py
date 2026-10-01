@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
-
 from anthropic import AsyncAnthropic
 from telegram import Message, Update
 from telegram.ext import (
     Application,
+    ApplicationHandlerStop,
     CallbackContext,
     CommandHandler,
     ContextTypes,
@@ -38,6 +37,7 @@ _SYSTEM_PROMPT = (
 
 _active_users: set[int] = set()
 _in_flight: set[int] = set()
+_session_versions: dict[int, int] = {}
 _client: AsyncAnthropic | None = None
 
 
@@ -130,15 +130,20 @@ async def _send_prompt(
 
     previous = _history(context)
     request_messages = [*previous, {"role": "user", "content": prompt}]
-    status = await message.reply_text("Claude is thinking…")
     _in_flight.add(user.id)
+    version = _session_versions.get(user.id, 0)
+    status = None
     try:
+        status = await message.reply_text("Claude is thinking…")
         response = await client.messages.create(
             model=MODEL,
             max_tokens=8192,
             system=_SYSTEM_PROMPT,
             messages=request_messages,
         )
+        if _session_versions.get(user.id, 0) != version:
+            await status.edit_text("This reply was discarded because the chat was reset or closed.")
+            return
         answer = "\n".join(
             block.text for block in response.content
             if getattr(block, "type", None) == "text"
@@ -152,17 +157,23 @@ async def _send_prompt(
         try:
             await status.edit_text(chunks[0], disable_web_page_preview=True)
         except Exception:
+            if _session_versions.get(user.id, 0) != version:
+                return
             log.info("Could not replace the Claude status message; sending a new reply")
             await message.reply_text(chunks[0], disable_web_page_preview=True)
         for chunk in chunks[1:]:
+            if _session_versions.get(user.id, 0) != version:
+                return
             await message.reply_text(chunk, disable_web_page_preview=True)
     except Exception as exc:
+        if _session_versions.get(user.id, 0) != version:
+            return
         # Log only error type. Never put prompt, model response, or credentials in logs.
         log.warning("Managed Claude request failed (%s)", type(exc).__name__)
         try:
-            await status.edit_text(
-                "Claude couldn't complete that request. Please try again shortly."
-            )
+            if status is None:
+                raise RuntimeError("status message was not sent")
+            await status.edit_text("Claude couldn't complete that request. Please try again shortly.")
         except Exception:
             await message.reply_text(
                 "Claude couldn't complete that request. Please try again shortly."
@@ -205,7 +216,11 @@ async def agent_message(
     message = update.effective_message
     if message is None or not message.text:
         return
-    await _send_prompt(update, context, message.text.strip())
+    try:
+        await _send_prompt(update, context, message.text.strip())
+    finally:
+        # Prevent unrelated text handlers in later groups from seeing chat prompts.
+        raise ApplicationHandlerStop
 
 
 async def agent_reset(
@@ -218,6 +233,7 @@ async def agent_reset(
         await message.reply_text("This command is available to the bot owner in a private chat only.")
         return
     context.user_data.pop(AGENT_HISTORY_KEY, None)
+    _session_versions[update.effective_user.id] = _session_versions.get(update.effective_user.id, 0) + 1
     context.user_data[AGENT_ACTIVE_KEY] = True
     _active_users.add(update.effective_user.id)
     await message.reply_text("Chat history cleared. Send a message to start a new conversation.")
@@ -233,6 +249,7 @@ async def agent_exit(
         await message.reply_text("This command is available to the bot owner in a private chat only.")
         return
     context.user_data.pop(AGENT_HISTORY_KEY, None)
+    _session_versions[update.effective_user.id] = _session_versions.get(update.effective_user.id, 0) + 1
     context.user_data[AGENT_ACTIVE_KEY] = False
     _active_users.discard(update.effective_user.id)
     await message.reply_text("Claude chat ended and its in-memory history was cleared.")
@@ -264,3 +281,10 @@ def register_agent_handlers(application: Application) -> None:
         ),
         group=0,
     )
+
+
+async def close_agent_client() -> None:
+    global _client
+    if _client is not None:
+        await _client.close()
+        _client = None
