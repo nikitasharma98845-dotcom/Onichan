@@ -30,7 +30,7 @@ outputType = "console"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd /home/runner/workspace && env -u BOT_DISABLE_POLLING PORT=3000 bash scripts/run-bot.sh"
+args = "cd /home/runner/workspace && env -u BOT_DISABLE_POLLING BOT_DROP_PENDING_UPDATES=0 PORT=3000 bash scripts/run-bot.sh"
 waitForPort = 3000
 
 [agent]

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the Onichan bot on the workspace-local CPython 3.14.
-# Used by the "Onichan Bot" workflow (with BOT_DISABLE_POLLING=1) and by the
-# production run command in artifacts/onichan-web/.replit-artifact/artifact.toml.
+# Used by the "Onichan Bot" development workflow and the production run
+# command in artifacts/onichan-web/.replit-artifact/artifact.toml.
 set -euo pipefail
 
 # shellcheck source=scripts/python314-env.sh

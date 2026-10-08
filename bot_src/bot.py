@@ -4018,7 +4018,11 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 {sep}"""
 
     if user.id == OWNER_ID and OWNER_ID > 0:
-        text += "\n🤖 <b>OWNER AI</b>\n/agent — private Claude text chat\n"
+        text += (
+            "\n🤖 <b>OWNER TOOLS</b>\n"
+            "/agent — private Claude text chat\n"
+            "/vps — check your VPS list from a .txt file\n"
+        )
     
     text += f"""
 📞 @{SUPPORT_USERNAME} | 📢 @{CHANNEL_USERNAME}"""
@@ -21659,8 +21663,7 @@ def main():
             _th5.Thread(target=_health_5000, daemon=True).start()
             print("✅ Health-check mirror started on :5000")
 
-        # The published bot owns Telegram polling. Keep the development web
-        # panel available without stealing updates from the published bot.
+        # Set BOT_DISABLE_POLLING=1 when another instance owns Telegram updates.
         if os.environ.get("BOT_DISABLE_POLLING") == "1":
             print("ℹ️ Development panel ready; Telegram polling disabled (published bot owns it).")
             threading.Event().wait()
@@ -21711,12 +21714,20 @@ def main():
     except Exception as e:
         print(f"⚠️ Rotating refresh start failed: {e}")
     
-    # Force delete webhook before starting (fix for conflict issues)
+    # Remove a webhook before polling. Production keeps its existing default
+    # of dropping pending updates; development can preserve them across restarts.
+    drop_pending_updates = os.environ.get("BOT_DROP_PENDING_UPDATES", "1") == "1"
     import requests as req
     try:
-        resp = req.get(f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook?drop_pending_updates=true")
+        resp = req.get(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook",
+            params={"drop_pending_updates": str(drop_pending_updates).lower()},
+        )
         if resp.status_code == 200:
-            print("🔄 Cleared webhook and pending updates")
+            if drop_pending_updates:
+                print("🔄 Cleared webhook and pending updates")
+            else:
+                print("🔄 Cleared webhook; pending updates preserved")
     except:
         pass
     
@@ -21855,6 +21866,9 @@ def main():
         TypeHandler(Update, _passive_user_upsert, block=False),
         group=-1,
     )
+
+    from modules.vps_checker import register_vps_handlers
+    register_vps_handlers(application, OWNER_ID)
 
     # Register before other group=0 handlers so an owner-only Hermes session's
     # text and photos cannot be consumed by unrelated bot features.
@@ -23373,7 +23387,7 @@ def main():
     print("=" * 80)
     application.run_polling(
         allowed_updates=Update.ALL_TYPES,
-        drop_pending_updates=True,
+        drop_pending_updates=drop_pending_updates,
         bootstrap_retries=-1,
     )
 
