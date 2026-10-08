@@ -26,11 +26,11 @@ name = "Onichan Bot"
 author = "agent"
 
 [workflows.workflow.metadata]
-outputType = "webview"
+outputType = "console"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd /home/runner/workspace && BOT_DISABLE_POLLING=1 PORT=3000 bash scripts/run-bot.sh"
+args = "cd /home/runner/workspace && env -u BOT_DISABLE_POLLING PORT=3000 bash scripts/run-bot.sh"
 waitForPort = 3000
 
 [agent]
