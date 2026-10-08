@@ -4021,7 +4021,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text += (
             "\n🤖 <b>OWNER TOOLS</b>\n"
             "/agent — private Claude text chat\n"
-            "/vps — check your VPS list from a .txt file\n"
+            "/vps — check SSH reachability from a .txt file\n"
         )
     
     text += f"""

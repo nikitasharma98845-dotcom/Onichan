@@ -1,4 +1,4 @@
-"""Owner-only TCP reachability checks for an uploaded, authorized VPS list."""
+"""Owner-only SSH reachability checks for an uploaded VPS list."""
 
 from __future__ import annotations
 
@@ -26,6 +26,10 @@ _DOMAIN_RE = re.compile(
     re.IGNORECASE,
 )
 _BRACKETED_IPV6_RE = re.compile(r"^\[([^\]]+)\](?::(\d+))?$")
+_CREDENTIAL_ROW_RE = re.compile(
+    r"^(?P<host>\[[^\]]+\]|[^\[\]:\s]+):(?P<port>\d+):"
+    r"(?P<username>[^:\s]+):(?P<password>.+)$"
+)
 _active_scans: set[int] = set()
 
 
@@ -87,7 +91,7 @@ def parse_input(
     allow_private: bool = False,
     max_targets: int = MAX_TARGETS,
 ) -> tuple[list[tuple[str, int]], dict[str, int | bool]]:
-    """Parse a text list, discarding URLs, invalid entries, and duplicates."""
+    """Parse host records while discarding credential values after recognizing them."""
     if not 1 <= default_port <= 65535:
         raise ValueError("port must be between 1 and 65535")
 
@@ -97,23 +101,44 @@ def parse_input(
         "invalid": 0,
         "private": 0,
         "duplicates": 0,
+        "credential_rows": 0,
         "limit_exceeded": False,
     }
     seen: set[tuple[str, int]] = set()
     targets: list[tuple[str, int]] = []
 
     for raw in text.splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
+        line = raw.rstrip("\r\n")
+        if not line.strip() or line.lstrip().startswith("#"):
             continue
+        line = line.lstrip()
         stats["lines"] += 1
-        token = re.split(r"[\s,;|]+", line, maxsplit=1)[0]
 
-        if _URL_RE.match(token) or any(char in token for char in ("/", "@", "?")):
-            stats["urls_removed"] += 1
-            continue
+        try:
+            ipaddress.ip_address(line)
+            is_bare_ip = True
+        except ValueError:
+            is_bare_ip = False
 
-        raw_host, port = _split_host_port(token, default_port)
+        credential_row = None if is_bare_ip else _CREDENTIAL_ROW_RE.fullmatch(line)
+        if is_bare_ip:
+            raw_host, port = _split_host_port(line, default_port)
+        elif credential_row:
+            if not credential_row.group("username") or not credential_row.group("password"):
+                stats["invalid"] += 1
+                continue
+            raw_host = credential_row.group("host")
+            port = int(credential_row.group("port"))
+            stats["credential_rows"] += 1
+        else:
+            token = re.split(r"[\s,;|]+", line, maxsplit=1)[0]
+            if _URL_RE.match(token) or any(
+                char in token for char in ("/", "@", "?")
+            ):
+                stats["urls_removed"] += 1
+                continue
+            raw_host, port = _split_host_port(token, default_port)
+
         host, address = _validate_host(raw_host)
         if not host or not 1 <= port <= 65535:
             stats["invalid"] += 1
@@ -156,7 +181,7 @@ def _parse_options(args: list[str]) -> tuple[int, bool]:
 async def _check_target(
     host: str, port: int, allow_private: bool
 ) -> tuple[bool, bool]:
-    """Return (port_open, blocked_private_dns_result), without sending data."""
+    """Return (SSH_banner_seen, blocked_private_dns_result); never authenticate."""
     loop = asyncio.get_running_loop()
     for _ in range(RETRIES):
         try:
@@ -184,19 +209,35 @@ async def _check_target(
             return False, True
 
         for family, ip_text in unique[:MAX_ADDRESSES_PER_HOST]:
+            writer = None
             try:
-                _reader, writer = await asyncio.wait_for(
+                reader, writer = await asyncio.wait_for(
                     asyncio.open_connection(ip_text, port, family=family),
                     timeout=CONNECT_TIMEOUT_SECONDS,
                 )
+                deadline = loop.time() + CONNECT_TIMEOUT_SECONDS
+                for _ in range(5):
+                    remaining = deadline - loop.time()
+                    if remaining <= 0:
+                        break
+                    banner = await asyncio.wait_for(
+                        reader.readline(), timeout=remaining
+                    )
+                    if not banner or len(banner) > 255:
+                        break
+                    if banner.startswith((b"SSH-2.0-", b"SSH-1.99-")):
+                        return True, False
+                    if banner.startswith(b"SSH-"):
+                        break
             except Exception:
                 continue
-            writer.close()
-            try:
-                await writer.wait_closed()
-            except Exception:
-                pass
-            return True, False
+            finally:
+                if writer is not None:
+                    writer.close()
+                    try:
+                        await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
+                    except Exception:
+                        pass
         return False, False
     return False, False
 
@@ -260,7 +301,8 @@ async def handle_vps(update, context, owner_id: int) -> None:
     if document is None:
         await message.reply_text(
             "Reply to a .txt VPS list with /vps [port] [private], "
-            "or attach the file with /vps as its caption."
+            "or attach it with /vps as caption. Credential rows may use "
+            "host:port:username:password; login is not tested yet."
         )
         return
     if not (getattr(document, "file_name", "") or "").lower().endswith(".txt"):
@@ -304,6 +346,7 @@ async def handle_vps(update, context, owner_id: int) -> None:
         f"- Invalid entries removed: {stats['invalid']}\n"
         f"- Private/reserved IPs removed: {stats['private']}\n"
         f"- Duplicates removed: {stats['duplicates']}\n"
+        f"- Credential rows parsed (not verified): {stats['credential_rows']}\n"
         f"- Targets to check: {target_count}"
     )
     if stats["limit_exceeded"]:
@@ -339,7 +382,10 @@ async def handle_vps(update, context, owner_id: int) -> None:
         active, private_dns_blocked = await run_checks(
             targets, allow_private, on_progress
         )
-        final = f"{report}\n\nActive: {len(active)} / {len(targets)}"
+        final = (
+            f"{report}\n\nSSH service responding: {len(active)} / {len(targets)}"
+            "\nLogin credentials: not tested (trusted host keys required)"
+        )
         if private_dns_blocked:
             final += (
                 f"\nSkipped {private_dns_blocked} host(s) resolving to "
@@ -357,7 +403,7 @@ async def handle_vps(update, context, owner_id: int) -> None:
         await message.reply_document(
             document=output,
             filename=output.name,
-            caption=f"{len(active)} active VPS",
+            caption=f"{len(active)} SSH services responding; login not verified",
         )
     except asyncio.CancelledError:
         raise

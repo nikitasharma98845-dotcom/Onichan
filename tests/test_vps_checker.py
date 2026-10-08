@@ -53,6 +53,14 @@ class VpsCheckerParsingTests(unittest.TestCase):
             [("vps01.example", 22), ("2001:4860:4860::8888", 2222)],
         )
 
+    def test_credentials_are_recognized_but_not_retained_or_echoed(self):
+        targets, stats = vps_checker.parse_input(
+            "1.1.1.1:22:root:p@ss/word?x:y#z\n"
+        )
+        self.assertEqual(targets, [("1.1.1.1", 22)])
+        self.assertEqual(stats["credential_rows"], 1)
+        self.assertNotIn("p@ss", repr((targets, stats)))
+
     def test_private_addresses_require_explicit_opt_in(self):
         public_only, stats = vps_checker.parse_input("127.0.0.1\n10.0.0.8")
         opted_in, _ = vps_checker.parse_input(
@@ -142,6 +150,10 @@ class VpsCheckerHandlerTests(unittest.IsolatedAsyncioTestCase):
         output = self.message.reply_document.await_args.kwargs["document"]
         self.assertEqual(output.getvalue(), b"1.1.1.1:2222")
         self.assertNotIn(b"never-return-this", output.getvalue())
+        self.assertIn(
+            "Login credentials: not tested",
+            self.status.edit_text.await_args.args[0],
+        )
         self.assertEqual(
             self.message.reply_document.await_args.kwargs["filename"],
             "active_vps.txt",
@@ -215,6 +227,9 @@ class VpsCheckerNetworkGuardTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_domain_connect_uses_the_filtered_resolved_ip(self):
         class FakeLoop:
+            def time(self):
+                return 0.0
+
             async def getaddrinfo(self, *_args, **_kwargs):
                 return [
                     (
@@ -226,6 +241,7 @@ class VpsCheckerNetworkGuardTests(unittest.IsolatedAsyncioTestCase):
                     )
                 ]
 
+        reader = SimpleNamespace(readline=AsyncMock(return_value=b"SSH-2.0-OpenSSH\r\n"))
         writer = SimpleNamespace(close=lambda: None, wait_closed=AsyncMock())
         with (
             patch.object(
@@ -234,13 +250,42 @@ class VpsCheckerNetworkGuardTests(unittest.IsolatedAsyncioTestCase):
             patch.object(
                 vps_checker.asyncio,
                 "open_connection",
-                new=AsyncMock(return_value=(None, writer)),
+                new=AsyncMock(return_value=(reader, writer)),
             ) as connect,
         ):
             result = await vps_checker._check_target("owned.example", 22, False)
 
         self.assertEqual(result, (True, False))
         connect.assert_awaited_once_with("1.1.1.1", 22, family=socket.AF_INET)
+
+    async def test_open_non_ssh_port_is_not_reported_active(self):
+        class FakeLoop:
+            async def getaddrinfo(self, *_args, **_kwargs):
+                return [
+                    (
+                        socket.AF_INET,
+                        socket.SOCK_STREAM,
+                        socket.IPPROTO_TCP,
+                        "",
+                        ("1.1.1.1", 8080),
+                    )
+                ]
+
+        reader = SimpleNamespace(readline=AsyncMock(return_value=b"HTTP/1.1 200 OK\r\n"))
+        writer = SimpleNamespace(close=lambda: None, wait_closed=AsyncMock())
+        with (
+            patch.object(
+                vps_checker.asyncio, "get_running_loop", return_value=FakeLoop()
+            ),
+            patch.object(
+                vps_checker.asyncio,
+                "open_connection",
+                new=AsyncMock(return_value=(reader, writer)),
+            ),
+        ):
+            result = await vps_checker._check_target("web.example", 8080, False)
+
+        self.assertEqual(result, (False, False))
 
 
 if __name__ == "__main__":
