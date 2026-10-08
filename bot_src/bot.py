@@ -7039,7 +7039,7 @@ async def _ninek_process(update: Update, context: ContextTypes.DEFAULT_TYPE, arg
         return
 
     total = len(txt_creds)
-    txt_creds = txt_creds[:20]
+    txt_creds = txt_creds[:20000]
     solver_ready = bool(os.environ.get("NOPECHA_API_KEY"))
     loading = await message.reply_text(
         f"📂 <b>9kBoss Bulk Check</b>\n\n"
