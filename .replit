@@ -31,7 +31,7 @@ outputType = "console"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd /home/runner/workspace && env -u BOT_DISABLE_POLLING BOT_DROP_PENDING_UPDATES=0 PORT=3000 bash scripts/run-bot.sh"
-waitForPort = 3000
+waitForPort = 5000
 
 [agent]
 stack = "PNPM_WORKSPACE"
@@ -44,3 +44,7 @@ timeoutMs = 600000
 [nix]
 channel = "stable-25_05"
 packages = ["cairo", "cargo", "ffmpeg-full", "freetype", "ghostscript", "gitFull", "glibcLocales", "gobject-introspection", "gtk3", "lcms2", "libiconv", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "openjpeg", "openssl", "pkg-config", "playwright-driver", "qhull", "rustc", "tcl", "tk", "xcodebuild", "zlib"]
+
+[[ports]]
+localPort = 5000
+externalPort = 80
