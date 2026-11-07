@@ -1,0 +1,25 @@
+kind = "web"
+previewPath = "/music-room/"
+title = "Music Room"
+description = "A Telegram Mini App for group listening: search YouTube music, share a room link, synchronize playback, queue tracks, and see listeners with host/admin controls."
+version = "1.0.0"
+id = "artifacts/music-room"
+router = "path"
+
+[[services]]
+name = "web"
+paths = ["/music-room/", "/music-room/ws", "/api/music-room"]
+localPort = 22874
+
+[services.development]
+run = "pnpm --filter @workspace/music-room run dev"
+
+[services.production]
+build = ["bash", "-lc", "bash scripts/setup-python314.sh && pnpm --filter @workspace/music-room run build"]
+
+[services.production.run]
+args = ["pnpm", "--filter", "@workspace/music-room", "run", "serve"]
+
+[services.env]
+PORT = "22874"
+BASE_PATH = "/music-room/"

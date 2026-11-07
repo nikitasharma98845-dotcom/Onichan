@@ -1,5 +1,5 @@
 - [9kboss API signing](9kboss-api.md) — requests need ST/STT headers + Indian proxy; CAPTCHA required from server IPs
-- [Standalone Python acquisition](python314-on-replit.md) — older uv may reject release URLs; verified interpreter acquisition is separate from dependency sync.
+- [Standalone Python runtime](python314-on-replit.md) — interpreter acquisition, installer environment targeting and NixOS/proxy CA quirks.
 - [Agent chat scope](agent-chat-scope.md) — photo/code generation is approved for review; it does not authorize executing code or enabling action tools.
 - [Publishing image size](publishing-image-size.md) — exclude caches and unused tool installs explicitly; preserve runtime dependencies and account for base layers.
 - [Cancellation privacy](cancellation-privacy.md) — Python 3.14 shielded cancellations can log raw errors even when the inner exception is later consumed.

@@ -11,6 +11,46 @@ tags:
   - name: health
     description: Health operations
 paths:
+  /music-room/config:
+    get:
+      operationId: getMusicRoomConfig
+      tags: [music-room]
+      summary: Music Room setup and runtime status
+      responses:
+        "200":
+          description: Public Music Room configuration without credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRoomConfig"
+  /music-room/search:
+    post:
+      operationId: searchMusicTracks
+      tags: [music-room]
+      summary: Search YouTube metadata for an authenticated room member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomSearchInput"
+      responses:
+        "200":
+          description: Matching tracks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRoomSearchResults"
+        "401":
+          description: Telegram Mini App authentication required
+        "403":
+          description: Group membership required
+        "404":
+          description: Room closed or missing
+        "429":
+          description: Search limit reached
+        "503":
+          description: YouTube search unavailable
   /healthz:
     get:
       operationId: healthCheck
@@ -26,6 +66,77 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 components:
   schemas:
+    MusicRoomCommand:
+      type: object
+      required: [command, description]
+      properties:
+        command:
+          type: string
+        description:
+          type: string
+    MusicRoomConfig:
+      type: object
+      required: [configured, bot_status, bot_username, app_short_name, message, missing_settings, commands, active_rooms, websocket_path, room_path]
+      properties:
+        configured:
+          type: boolean
+        bot_status:
+          type: string
+          enum: [unconfigured, starting, online, error, stopped]
+        bot_username:
+          type: [string, "null"]
+        app_short_name:
+          type: string
+        message:
+          type: string
+        missing_settings:
+          type: array
+          items:
+            type: string
+        commands:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicRoomCommand"
+        active_rooms:
+          type: integer
+        websocket_path:
+          type: string
+        room_path:
+          type: string
+    MusicRoomTrack:
+      type: object
+      required: [id, title, duration_sec, thumbnail, added_by]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        duration_sec:
+          type: integer
+        thumbnail:
+          type: [string, "null"]
+        added_by:
+          type: [string, "null"]
+    MusicRoomSearchInput:
+      type: object
+      required: [initData, query]
+      properties:
+        initData:
+          type: string
+          minLength: 1
+          maxLength: 16384
+        query:
+          type: string
+          minLength: 1
+          maxLength: 200
+    MusicRoomSearchResults:
+      type: object
+      required: [tracks]
+      properties:
+        tracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/MusicRoomTrack"
     HealthStatus:
       type: object
       properties:
