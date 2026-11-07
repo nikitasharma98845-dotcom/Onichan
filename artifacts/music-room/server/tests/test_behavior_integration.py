@@ -76,7 +76,7 @@ class ExistingBotIntegration(RoomCase):
         reply = self.bot.send_message.call_args.kwargs
         self.assertEqual(reply["chat_id"], -100)
         button = reply["reply_markup"].inline_keyboard[0][0]
-        self.assertEqual(button.url, f"https://t.me/music_room_test_bot?start=mr_{room.room_id}")
+        self.assertEqual(button.url, f"https://t.me/music_room_test_bot?startapp=music_{room.room_id}&mode=fullscreen")
         self.assertNotIn("/room?startapp=", button.url)
 
     async def test_private_start_sends_real_web_app_button_and_preserves_default_start(self):

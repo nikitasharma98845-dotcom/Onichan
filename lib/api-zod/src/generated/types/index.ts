@@ -14,6 +14,7 @@ export * from './musicRoomCommand';
 export * from './musicRoomCommandAck';
 export * from './musicRoomConfig';
 export * from './musicRoomConfigBotStatus';
+export * from './musicRoomConfigLaunchMode';
 export * from './musicRoomSearchInput';
 export * from './musicRoomSearchResults';
 export * from './musicRoomTrack';

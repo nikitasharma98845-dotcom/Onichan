@@ -7,6 +7,7 @@
  */
 import type { MusicRoomCommand } from './musicRoomCommand';
 import type { MusicRoomConfigBotStatus } from './musicRoomConfigBotStatus';
+import type { MusicRoomConfigLaunchMode } from './musicRoomConfigLaunchMode';
 
 export interface MusicRoomConfig {
   configured: boolean;
@@ -19,4 +20,12 @@ export interface MusicRoomConfig {
   active_rooms: number;
   websocket_path: string;
   room_path: string;
+  /**
+     * Public HTTPS player address; private development previews are never shared
+     * @nullable
+     */
+  public_app_url?: string | null;
+  launch_mode?: MusicRoomConfigLaunchMode;
+  main_app_ready?: boolean;
+  premium_emojis?: boolean;
 }

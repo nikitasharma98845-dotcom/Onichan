@@ -27,6 +27,12 @@ export function useRoomSocket(initData: string, wsPath: string) {
   toastRef.current = toast;
 
   useEffect(() => {
+    setRoom(null);
+    setViewer(null);
+    setListeners([]);
+    setFatal(null);
+    setLastError(null);
+    setPhase('connecting');
     let stopped = false;
     let retries = 0;
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -95,6 +101,7 @@ export function useRoomSocket(initData: string, wsPath: string) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
       };
       ws.onopen = () => {
+        if (stopped || wsRef.current !== ws) return;
         ws.send(JSON.stringify({ type: 'join', initData, roomId }));
         setPhase('open');
         ping();
@@ -102,6 +109,7 @@ export function useRoomSocket(initData: string, wsPath: string) {
         pingTimer = setInterval(ping, 12000);
       };
       ws.onmessage = (ev) => {
+        if (stopped || wsRef.current !== ws) return;
         try {
           handle(JSON.parse(ev.data));
         } catch {

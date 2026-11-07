@@ -68,8 +68,9 @@ async def health():
 async def public_config():
     from .bot import runtime
     missing = [] if settings.token else ["BOT_TOKEN"]
+    public_url = None
     try:
-        settings.launch_url("setup")
+        public_url = settings.public_player_url()
     except ValueError:
         missing.append("MUSIC_ROOM_PUBLIC_URL")
     return {
@@ -82,6 +83,10 @@ async def public_config():
         "active_rooms": len(rooms.rooms),
         "websocket_path": settings.websocket_path,
         "room_path": settings.prefix + "/room",
+        "public_app_url": public_url,
+        "launch_mode": "direct" if settings.main_app_ready else "private",
+        "main_app_ready": settings.main_app_ready,
+        "premium_emojis": settings.premium_emojis,
     }
 
 
@@ -101,7 +106,11 @@ async def authenticated_room(init_data: str, room_id: str | None = None) -> tupl
         info = verify_init_data(init_data, settings.token)
     except InitDataError as exc:
         raise HTTPException(401, str(exc)) from None
-    signed_room = info["room_id"]
+    signed_room = info["room_id"] or ""
+    # Main Mini App is shared with the existing Onichan homepage. The
+    # namespace selects music without mistaking another feature's launch data.
+    if signed_room.startswith("music_"):
+        signed_room = signed_room[6:]
     if signed_room and room_id and signed_room != room_id:
         raise HTTPException(403, "The room reference does not match the Telegram launch.")
     reference = signed_room or room_id or ""

@@ -202,6 +202,16 @@ components:
           type: string
         room_path:
           type: string
+        public_app_url:
+          type: [string, "null"]
+          description: Public HTTPS player address; private development previews are never shared
+        launch_mode:
+          type: string
+          enum: [direct, private]
+        main_app_ready:
+          type: boolean
+        premium_emojis:
+          type: boolean
     MusicRoomTrack:
       type: object
       required: [id, title, duration_sec, thumbnail, added_by]

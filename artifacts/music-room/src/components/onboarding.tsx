@@ -1,10 +1,10 @@
 import type { MusicRoomConfig } from '@workspace/api-client-react';
-import { ArrowUpRight, CircleAlert, RefreshCw } from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, Minus, RefreshCw } from 'lucide-react';
 import { Shell, Wordmark } from '@/components/brand';
 import { openTgLink } from '@/lib/telegram';
 
 const STATUS: Record<string, { label: string; dot: string; note: string }> = {
-  online: { label: 'Bot online', dot: 'bg-[hsl(168_55%_38%)]', note: 'Ready for your group.' },
+  online: { label: 'Bot online', dot: 'bg-secondary', note: 'Ready for your group.' },
   starting: { label: 'Bot warming up', dot: 'bg-accent', note: 'Give it a moment, this page refreshes on its own.' },
   unconfigured: { label: 'Not set up', dot: 'bg-muted-foreground', note: 'A few settings are still missing.' },
   error: { label: 'Bot hit an error', dot: 'bg-destructive', note: 'The bot could not start. Check the server logs.' },
@@ -19,13 +19,22 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
   const st = STATUS[config.bot_status] ?? STATUS.unconfigured;
   const botUrl = config.bot_username ? `https://t.me/${config.bot_username}?startgroup=music` : null;
   const commands = config.commands.length ? config.commands : FALLBACK_COMMANDS;
+  const direct = config.launch_mode === 'direct';
+  const joinText = direct
+    ? 'Tap Join Music Room under the bot message. It opens the player directly inside Telegram. Enable Sound to listen together.'
+    : 'Tap the room button the bot posts in your group. It opens the player inside Telegram. Enable Sound to listen together.';
+  const flags = [
+    { on: config.main_app_ready === true, label: 'Main Mini App', id: 'main-app' },
+    { on: direct, label: direct ? 'Direct launch' : 'Private launch', id: 'launch-mode' },
+    { on: config.premium_emojis === true, label: 'Premium bot styling', id: 'premium' },
+  ];
 
   return (
     <Shell>
       <div className="mx-auto max-w-5xl px-5 pb-16 pt-6 sm:px-8">
         <header className="flex items-center justify-between">
           <Wordmark />
-          <button onClick={onRefresh} className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground" data-testid="button-refresh-status">
+          <button onClick={onRefresh} className="btn-candy candy-paper flex items-center gap-1.5 rounded-full px-3 py-1.5 font-mono text-xs" aria-label="Refresh status" data-testid="button-refresh-status">
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} /> status
           </button>
         </header>
@@ -41,7 +50,7 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               {botUrl && config.configured ? (
-                <button onClick={() => openTgLink(botUrl)} className="press ink-shadow inline-flex items-center gap-2 rounded-full border-2 border-foreground bg-primary px-5 py-3 font-semibold text-primary-foreground" data-testid="button-add-bot">
+                <button onClick={() => openTgLink(botUrl)} className="btn-candy candy-magenta inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold text-primary-foreground" data-testid="button-add-bot">
                   Add @{config.bot_username} to a group <ArrowUpRight className="h-4 w-4" />
                 </button>
               ) : (
@@ -51,7 +60,7 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
           </div>
 
           <div className="rise relative mx-auto aspect-square w-full max-w-[340px]" style={{ animationDelay: '120ms' }}>
-            <div className="spin-slow absolute inset-0 rounded-full border-2 border-foreground" style={{ background: 'repeating-radial-gradient(circle, hsl(var(--foreground)) 0 2px, hsl(248 30% 20%) 2px 4px)' }}>
+            <div className="spin-slow absolute inset-0 rounded-full border-2 border-foreground" style={{ background: 'repeating-radial-gradient(circle, hsl(var(--foreground)) 0 2px, hsl(var(--primary) / .55) 2px 4px)' }}>
               <div className="absolute inset-[33%] rounded-full border-2 border-foreground bg-primary">
                 <div className="absolute inset-x-0 top-[22%] text-center font-mono text-[9px] uppercase tracking-[0.3em] text-primary-foreground">side a</div>
               </div>
@@ -82,9 +91,19 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
                 </ul>
               </div>
             )}
+            <ul className="mt-4 flex flex-wrap gap-1.5" data-testid="list-app-flags">
+              {flags.map((fl) => (
+                <li key={fl.id} className={`inline-flex items-center gap-1.5 rounded-full border-2 border-foreground px-2.5 py-1 text-xs font-semibold ${fl.on ? 'bg-accent' : 'bg-muted text-muted-foreground'}`} data-testid={`flag-${fl.id}`}>
+                  {fl.on ? <Check className="h-3 w-3" /> : <Minus className="h-3 w-3" />} {fl.label}
+                </li>
+              ))}
+            </ul>
+            {config.public_app_url && (
+              <p className="mt-3 truncate font-mono text-[11px] text-muted-foreground" data-testid="text-public-app-url">{config.public_app_url}</p>
+            )}
             <div className="mt-5 border-t border-dashed border-foreground/25 pt-4 text-sm">
               <p className="font-semibold">Opened this in a browser?</p>
-              <p className="mt-1 text-muted-foreground">Rooms only open inside Telegram, so we know who is listening. Tap the room button the bot posts in your group.</p>
+              <p className="mt-1 text-muted-foreground">{direct ? 'Rooms open inside Telegram so we know who is listening. In your group, tap Join Music Room and the player opens directly.' : 'Rooms open inside Telegram so we know who is listening. Tap the room button the bot posts in your group.'}</p>
             </div>
           </div>
 
@@ -107,10 +126,10 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
         <section className="mt-5 grid gap-5 sm:grid-cols-3">
           {[
             ['Start', 'Someone in the group sends /rsong with a song name. The bot opens a room and posts the link.'],
-            ['Join', 'Tap the room link, then Open Music Room inside the bot. Enable sound to listen together.'],
+            ['Join', joinText],
             ['Pass the aux', 'Anyone can queue songs. The host and group admins pause, skip and seek for all.'],
           ].map(([t, d], i) => (
-            <div key={t} className={`rounded-[1.5rem] border-2 border-foreground p-5 ${i === 1 ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>
+            <div key={t} style={{ animationDelay: `${i * 80}ms` }} className={`rise rounded-[1.5rem] border-2 border-foreground p-5 ink-shadow-sm ${['bg-accent', 'bg-primary text-primary-foreground', 'bg-secondary text-secondary-foreground'][i]}`}>
               <p className="font-display text-xl font-extrabold">{t}</p>
               <p className="mt-1 text-sm opacity-80">{d}</p>
             </div>

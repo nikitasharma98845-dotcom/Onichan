@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Crown, ListMusic, Send, Users } from 'lucide-react';
 import type { MusicRoomTrack } from '@workspace/api-client-react';
 import { fmtTime, initials, seatColor, type Listener, type Viewer } from '@/lib/room';
@@ -52,7 +52,7 @@ export function ListenersPanel({ listeners, viewer }: { listeners: Listener[]; v
         <span className="ml-auto rounded-full bg-primary px-2.5 py-0.5 font-mono text-xs text-primary-foreground" data-testid="text-listener-count">{listeners.length}</span>
       </div>
       {sorted.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Waiting for the room list...</p>
+        <div className="flex items-center gap-3" data-testid="text-listeners-loading"><span className="h-10 w-10 animate-pulse rounded-full bg-muted" /><span className="h-3 w-28 animate-pulse rounded bg-muted" /></div>
       ) : (
         <ul className="space-y-1.5">
           {sorted.map((l) => (
@@ -91,12 +91,15 @@ export function ListenersPanel({ listeners, viewer }: { listeners: Listener[]; v
 
 export function SharePanel({ shareUrl, title }: { shareUrl: string; title: string }) {
   const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(shareUrl);
       haptic('success');
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 1800);
     } catch {
       window.prompt('Copy this link', shareUrl);
     }
@@ -108,10 +111,10 @@ export function SharePanel({ shareUrl, title }: { shareUrl: string; title: strin
       <p className="mt-1 text-sm opacity-80">Anyone in the group can join with this link.</p>
       <div className="mt-3 truncate rounded-lg bg-black/20 px-3 py-2 font-mono text-xs" data-testid="text-share-url">{shareUrl}</div>
       <div className="mt-3 flex gap-2">
-        <button onClick={copy} className="press flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-foreground bg-card py-2.5 text-sm font-semibold text-foreground ink-shadow-sm" data-testid="button-copy-link">
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy link'}
+        <button onClick={copy} className="btn-candy candy-paper flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold" data-testid="button-copy-link">
+          {copied ? <Check key="c" className="pop-in h-4 w-4" /> : <Copy className="h-4 w-4" />} {copied ? 'Copied' : 'Copy link'}
         </button>
-        <button onClick={share} className="press flex flex-1 items-center justify-center gap-2 rounded-xl border-2 border-foreground bg-accent py-2.5 text-sm font-semibold text-accent-foreground ink-shadow-sm" data-testid="button-share-telegram">
+        <button onClick={share} className="btn-candy candy-lime flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold" data-testid="button-share-telegram">
           <Send className="h-4 w-4" /> Share
         </button>
       </div>

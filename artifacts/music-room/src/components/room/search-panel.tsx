@@ -28,6 +28,7 @@ export function SearchPanel({ initData, send, online }: Props) {
     const query = q.trim();
     if (!query) return;
     setLastQuery(query);
+    setAdded({});
     try {
       const res = await search.mutateAsync({ data: { initData, query, roomId: getRoomReference() } });
       setResults(res.tracks);
@@ -40,7 +41,7 @@ export function SearchPanel({ initData, send, online }: Props) {
     if (send({ type: 'add', video_id: t.id })) {
       haptic('success');
       setAdded((a) => ({ ...a, [t.id]: true }));
-    }
+    } else haptic('error');
   };
 
   const addTyped = () => {
@@ -49,7 +50,7 @@ export function SearchPanel({ initData, send, online }: Props) {
       haptic('success');
       setQ('');
       setResults(null);
-    }
+    } else if (query) haptic('error');
   };
 
   return (
@@ -59,7 +60,7 @@ export function SearchPanel({ initData, send, online }: Props) {
         <span className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">YouTube</span>
       </div>
       <form onSubmit={run} className="flex gap-2">
-        <label className="flex flex-1 items-center gap-2 rounded-xl border-2 border-foreground bg-background px-3 focus-within:ring-2 focus-within:ring-primary">
+        <label className="flex flex-1 items-center gap-2 rounded-xl border-2 border-foreground bg-background px-3 transition-shadow focus-within:shadow-[3px_3px_0_0_hsl(var(--primary))]">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
           <input
             value={q}
@@ -78,7 +79,7 @@ export function SearchPanel({ initData, send, online }: Props) {
         <button
           type="submit"
           disabled={!q.trim() || search.isPending}
-          className="press ink-shadow-sm rounded-xl border-2 border-foreground bg-secondary px-4 font-semibold text-secondary-foreground disabled:opacity-50"
+          className="btn-candy candy-teal rounded-xl px-4 font-semibold"
           data-testid="button-search"
         >
           {search.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Find'}
@@ -138,8 +139,8 @@ export function SearchPanel({ initData, send, online }: Props) {
                     <p className="line-clamp-2 text-sm font-medium leading-snug">{t.title}</p>
                     <p className="font-mono text-[11px] text-muted-foreground">{t.duration_sec > 0 ? fmtTime(t.duration_sec) : 'live'}</p>
                   </div>
-                  <span className={`flex h-8 shrink-0 items-center gap-1 rounded-full border-2 border-foreground px-2.5 text-xs font-semibold transition-colors ${added[t.id] ? 'bg-foreground text-background' : 'bg-card group-hover:bg-primary group-hover:text-primary-foreground'}`}>
-                    {added[t.id] ? 'Sent' : (<><Plus className="h-3.5 w-3.5" /> Queue</>)}
+                  <span className={`flex h-8 shrink-0 items-center gap-1 rounded-full border-2 border-foreground px-2.5 text-xs font-semibold transition-colors ${added[t.id] ? 'bg-foreground text-background' : 'bg-accent group-hover:bg-primary group-hover:text-primary-foreground'}`}>
+                    {added[t.id] ? <span className="pop-in">Sent</span> : (<><Plus className="h-3.5 w-3.5" /> Queue</>)}
                   </span>
                 </button>
               </li>

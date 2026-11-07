@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 export function Wordmark() {
   return (
     <div className="flex items-center gap-2" data-testid="brand">
-      <span className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-foreground bg-foreground">
-        <span className="h-3 w-3 rounded-full bg-primary" />
+      <span className="relative flex h-9 w-9 rotate-[-8deg] items-center justify-center rounded-xl border-2 border-foreground bg-primary ink-shadow-sm">
+        <span className="h-3.5 w-3.5 rounded-full border-2 border-foreground bg-accent" />
       </span>
-      <span className="font-display text-xl font-extrabold">Music Room</span>
+      <span className="font-display text-xl font-extrabold leading-none">Music Room<span className="block font-mono text-[9px] font-medium uppercase tracking-[0.3em] text-primary">by onichan</span></span>
     </div>
   );
 }
@@ -26,7 +26,7 @@ export function Eq({ playing = true, className = '' }: { playing?: boolean; clas
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  return <div className="relative min-h-[100dvh] w-full overflow-x-hidden">{children}</div>;
+  return <div className="relative min-h-[100dvh] w-full overflow-x-hidden"><div aria-hidden className="blob-bg pointer-events-none fixed inset-0 -z-10" />{children}</div>;
 }
 
 export function StateScreen({
@@ -50,8 +50,8 @@ export function StateScreen({
       <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-5 py-6" data-testid={testId}>
         <Wordmark />
         <div className="flex flex-1 flex-col justify-center py-10">
-          <div className="relative mb-8 h-36 w-36">
-            <div className="absolute inset-0 rounded-full border-2 border-foreground bg-foreground" style={{ background: 'repeating-radial-gradient(circle, hsl(var(--foreground)) 0 3px, hsl(248 30% 22%) 3px 5px)' }} />
+          <div className="wobble relative mb-8 h-36 w-36">
+            <div className="absolute inset-0 rounded-full border-2 border-foreground bg-foreground" style={{ background: 'repeating-radial-gradient(circle, hsl(var(--foreground)) 0 3px, hsl(var(--primary) / .55) 3px 5px)' }} />
             <div className={`absolute inset-[34%] rounded-full border-2 border-foreground ${disc}`} />
             <div className="absolute inset-[47%] rounded-full bg-background" />
           </div>

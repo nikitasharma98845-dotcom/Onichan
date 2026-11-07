@@ -8,7 +8,7 @@
     "build": "vite build --config vite.config.ts",
     "serve": "bash start-server.sh",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "bash test-server.sh"
+    "test": "bash test-server.sh && node test-launch.mjs"
   },
   "devDependencies": {
     "@hookform/resolvers": "^3.10.0",

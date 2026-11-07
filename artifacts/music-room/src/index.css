@@ -79,65 +79,65 @@
   --elevate-1: rgba(0, 0, 0, 0.03);
   --elevate-2: rgba(0, 0, 0, 0.08);
 
-  --background: 38 48% 93%;
+  --background: 322 60% 95%;
 
-  --foreground: 248 38% 14%;
+  --foreground: 276 52% 14%;
 
-  --border: 36 22% 80%;
+  --border: 318 30% 82%;
 
-  --card: 40 60% 97%;
+  --card: 330 80% 98%;
 
-  --card-foreground: 248 38% 14%;
+  --card-foreground: 276 52% 14%;
 
-  --card-border: 36 22% 82%;
+  --card-border: 318 30% 84%;
 
-  --sidebar: 38 40% 90%;
+  --sidebar: 322 50% 92%;
 
-  --sidebar-foreground: 248 38% 14%;
+  --sidebar-foreground: 276 52% 14%;
 
   --sidebar-border: 36 22% 80%;
 
-  --sidebar-primary: 12 90% 54%;
+  --sidebar-primary: 328 92% 50%;
 
-  --sidebar-primary-foreground: 40 60% 97%;
+  --sidebar-primary-foreground: 330 80% 98%;
 
   --sidebar-accent: 232 70% 92%;
 
   --sidebar-accent-foreground: 232 60% 30%;
 
-  --sidebar-ring: 12 90% 54%;
+  --sidebar-ring: 328 92% 50%;
 
-  --popover: 40 60% 97%;
+  --popover: 330 80% 98%;
 
-  --popover-foreground: 248 38% 14%;
+  --popover-foreground: 276 52% 14%;
 
   --popover-border: 36 22% 80%;
 
-  --primary: 12 90% 54%;
+  --primary: 328 92% 50%;
 
-  --primary-foreground: 40 60% 97%;
+  --primary-foreground: 330 80% 98%;
 
-  --secondary: 232 72% 50%;
+  --secondary: 176 78% 32%;
 
-  --secondary-foreground: 40 60% 97%;
+  --secondary-foreground: 330 80% 98%;
 
-  --muted: 38 30% 88%;
+  --muted: 318 40% 90%;
 
-  --muted-foreground: 248 12% 42%;
+  --muted-foreground: 280 14% 40%;
 
-  --accent: 46 96% 62%;
+  --accent: 74 92% 56%;
 
-  --accent-foreground: 248 38% 14%;
+  --accent-foreground: 276 52% 14%;
 
   --destructive: 350 72% 46%;
 
-  --destructive-foreground: 40 60% 97%;
+  --destructive-foreground: 330 80% 98%;
 
-  --input: 36 22% 76%;
-  --ring: 12 90% 54%;
-  --chart-1: 12 90% 54%;
-  --chart-2: 232 72% 50%;
-  --chart-3: 46 96% 62%;
+  --input: 318 26% 76%;
+  --ring: 328 92% 50%;
+  --chart-1: 328 92% 50%;
+  --chart-2: 176 78% 32%;
+  --chart-3: 74 92% 56%;
   --chart-4: 168 55% 38%;
   --chart-5: 320 60% 52%;
 
@@ -246,15 +246,15 @@
 
   --sidebar-border: 248 20% 20%;
 
-  --sidebar-primary: 12 90% 54%;
+  --sidebar-primary: 328 92% 50%;
 
-  --sidebar-primary-foreground: 40 60% 97%;
+  --sidebar-primary-foreground: 330 80% 98%;
 
   --sidebar-accent: 232 70% 92%;
 
   --sidebar-accent-foreground: 232 60% 30%;
 
-  --sidebar-ring: 12 90% 54%;
+  --sidebar-ring: 328 92% 50%;
 
   --popover: 248 28% 13%;
 
@@ -262,32 +262,32 @@
 
   --popover-border: 248 20% 22%;
 
-  --primary: 12 90% 54%;
+  --primary: 328 92% 50%;
 
-  --primary-foreground: 40 60% 97%;
+  --primary-foreground: 330 80% 98%;
 
-  --secondary: 232 72% 50%;
+  --secondary: 176 78% 32%;
 
-  --secondary-foreground: 40 60% 97%;
+  --secondary-foreground: 330 80% 98%;
 
   --muted: 248 20% 18%;
 
   --muted-foreground: 40 12% 66%;
 
-  --accent: 46 96% 62%;
+  --accent: 74 92% 56%;
 
-  --accent-foreground: 248 38% 14%;
+  --accent-foreground: 276 52% 14%;
 
   --destructive: 350 72% 46%;
 
-  --destructive-foreground: 40 60% 97%;
+  --destructive-foreground: 330 80% 98%;
 
   /* Used as the border around inputs. Dark mode: Should be a border that is light enough to have high contrast when rendered on a --card background. More contrast than standard --border */
   --input: 248 20% 26%;
-  --ring: 12 90% 54%;
-  --chart-1: 12 90% 54%;
-  --chart-2: 232 72% 50%;
-  --chart-3: 46 96% 62%;
+  --ring: 328 92% 50%;
+  --chart-1: 328 92% 50%;
+  --chart-2: 176 78% 32%;
+  --chart-3: 74 92% 56%;
   --chart-4: 168 55% 38%;
   --chart-5: 320 60% 52%;
 
@@ -459,3 +459,28 @@ input[type=range].range::-webkit-slider-thumb { -webkit-appearance: none; width:
 input[type=range].range::-moz-range-track { height: 6px; border-radius: 99px; background: hsl(var(--muted)); border: 1.5px solid hsl(var(--foreground)); }
 input[type=range].range::-moz-range-progress { height: 6px; border-radius: 99px; background: hsl(var(--primary)); }
 input[type=range].range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 99px; background: hsl(var(--card)); border: 2px solid hsl(var(--foreground)); }
+
+/* Candy riso buttons */
+.btn-candy { position: relative; border: 2px solid hsl(var(--foreground)); box-shadow: 3px 3px 0 0 hsl(var(--foreground)); transition: transform .14s cubic-bezier(.3,1.6,.5,1), box-shadow .14s ease, filter .14s ease; -webkit-tap-highlight-color: transparent; }
+.btn-candy:hover:not(:disabled) { transform: translate(-1px,-1px) rotate(-.6deg); box-shadow: 4px 4px 0 0 hsl(var(--foreground)); }
+.btn-candy:active:not(:disabled) { transform: translate(3px,3px) scale(.97); box-shadow: 0 0 0 0 hsl(var(--foreground)); }
+.btn-candy:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
+.btn-candy:focus-visible, .press:focus-visible { outline: 3px solid hsl(var(--accent)); outline-offset: 3px; }
+.candy-magenta { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.candy-teal { background: hsl(var(--secondary)); color: hsl(var(--secondary-foreground)); }
+.candy-lime { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+.candy-tangerine { background: hsl(22 96% 56%); color: hsl(var(--foreground)); }
+.candy-sky { background: hsl(196 90% 66%); color: hsl(var(--foreground)); }
+.candy-paper { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.candy-stripe { background-image: repeating-linear-gradient(-45deg, transparent 0 8px, hsl(0 0% 100% / .14) 8px 16px); }
+.blob-bg { background: radial-gradient(60% 40% at 0% 0%, hsl(var(--accent) / .55), transparent 70%), radial-gradient(50% 40% at 100% 10%, hsl(var(--primary) / .22), transparent 70%), radial-gradient(60% 40% at 50% 100%, hsl(var(--secondary) / .2), transparent 70%); }
+@keyframes pop-in { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+.pop-in { animation: pop-in .38s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes pulse-ring { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(1.9); opacity: 0; } }
+.pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+@keyframes wobble { 0%,100% { transform: rotate(-2deg);} 50% { transform: rotate(2deg);} }
+.wobble { animation: wobble 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+  .eq-bar { transform: scaleY(.7); }
+}

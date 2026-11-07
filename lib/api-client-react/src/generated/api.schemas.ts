@@ -36,6 +36,14 @@ export const MusicRoomConfigBotStatus = {
   stopped: 'stopped',
 } as const;
 
+export type MusicRoomConfigLaunchMode = typeof MusicRoomConfigLaunchMode[keyof typeof MusicRoomConfigLaunchMode];
+
+
+export const MusicRoomConfigLaunchMode = {
+  direct: 'direct',
+  private: 'private',
+} as const;
+
 export interface MusicRoomConfig {
   configured: boolean;
   bot_status: MusicRoomConfigBotStatus;
@@ -47,6 +55,14 @@ export interface MusicRoomConfig {
   active_rooms: number;
   websocket_path: string;
   room_path: string;
+  /**
+     * Public HTTPS player address; private development previews are never shared
+     * @nullable
+     */
+  public_app_url?: string | null;
+  launch_mode?: MusicRoomConfigLaunchMode;
+  main_app_ready?: boolean;
+  premium_emojis?: boolean;
 }
 
 export interface MusicRoomTrack {

@@ -23,7 +23,11 @@ export const GetMusicRoomConfigResponse = zod.object({
 })),
   "active_rooms": zod.number().int(),
   "websocket_path": zod.string(),
-  "room_path": zod.string()
+  "room_path": zod.string(),
+  "public_app_url": zod.string().nullish().describe('Public HTTPS player address; private development previews are never shared'),
+  "launch_mode": zod.enum(['direct', 'private']).optional(),
+  "main_app_ready": zod.boolean().optional(),
+  "premium_emojis": zod.boolean().optional()
 })
 
 

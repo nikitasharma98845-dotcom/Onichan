@@ -63,6 +63,8 @@ class RoomCase(unittest.IsolatedAsyncioTestCase):
             patch.object(settings, "token", TOKEN),
             patch.object(settings, "bot_username", "music_room_test_bot"),
             patch.object(settings, "public_url", "https://music.example/music-room/room"),
+            patch.object(settings, "main_app_ready", True),
+            patch.object(settings, "premium_emojis", True),
             patch.object(web, "is_member", AsyncMock(return_value=True)),
             patch.object(web, "is_admin", AsyncMock(return_value=False)),
         ]

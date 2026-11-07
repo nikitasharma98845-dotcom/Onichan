@@ -34,6 +34,9 @@ try:
 except ImportError:
     pass
 
+from modules.music_room_entry import register_music_entry_redirect
+register_music_entry_redirect(app)
+
 # WebSocket support for Pro Mode (real Chrome rendering). flask-sock is
 # optional — if it's missing the Pro Mode toggle will be reported unavailable
 # via /api/pro/status and the rest of the panel keeps working.

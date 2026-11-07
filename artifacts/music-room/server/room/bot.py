@@ -27,7 +27,9 @@ class TelegramRuntime:
             from telegram import Bot, BotCommand
             self.bot = Bot(settings.token)
             await self.bot.initialize()
-            settings.bot_username = self.bot.username or ""
+            me = await self.bot.get_me()
+            settings.bot_username = me.username or ""
+            settings.main_app_ready = bool(me.has_main_web_app)
             self.status = "online"
             self.message = ("Music commands are part of your existing Onichan bot. "
                             "Use /rsong [song] in your group. "
@@ -53,7 +55,8 @@ class TelegramRuntime:
         while True:
             await asyncio.sleep(45)
             try:
-                await self.bot.get_me()
+                me = await self.bot.get_me()
+                settings.main_app_ready = bool(me.has_main_web_app)
                 self.status = "online"
                 self.message = "Music commands are connected to your existing bot. Use /rsong [song] in your group."
             except Exception:

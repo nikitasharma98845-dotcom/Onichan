@@ -39,7 +39,7 @@ export default function MusicRoomPage() {
   if (config.isError || !config.data)
     return (
       <StateScreen testId="state-config-error" tone="error" kicker="Server unreachable" title="The room server is not answering." body="We could not load Music Room status. It may be restarting.">
-        <button onClick={() => config.refetch()} className="press ink-shadow inline-flex items-center gap-2 rounded-full border-2 border-foreground bg-primary px-5 py-3 font-semibold text-primary-foreground" data-testid="button-retry-config">
+        <button onClick={() => config.refetch()} className="btn-candy candy-magenta inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold text-primary-foreground" data-testid="button-retry-config">
           <RefreshCw className={`h-4 w-4 ${config.isFetching ? 'animate-spin' : ''}`} /> Try again
         </button>
       </StateScreen>

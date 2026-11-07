@@ -3,18 +3,19 @@
 from html import escape
 from types import SimpleNamespace
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Update, WebAppInfo
+from telegram import InlineKeyboardMarkup, LinkPreviewOptions, Update
 from telegram.ext import ContextTypes
 
 from . import web
 from .config import settings
 from .manager import Room, rooms
+from .presentation import emoji, reply, room_buttons
 from .rate_limit import limits
 from .youtube import SearchError, search_track
 
 
 def join_button(room: Room) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([[InlineKeyboardButton("Join Music Room", url=room.share_url)]])
+    return room_buttons(room)
 
 
 async def group_only(update: Update) -> bool:
@@ -33,6 +34,12 @@ async def get_room(update: Update, create: bool = False) -> Room | None:
         return None
     chat, user = update.effective_chat, update.effective_user
     if create:
+        try:
+            settings.public_player_url()
+        except ValueError as exc:
+            await update.effective_message.reply_text(
+                f"Music Room needs a public player link before sharing rooms.\n{exc}")
+            return None
         try:
             room = rooms.get_or_create(chat.id, user.id, chat.title or "Group Music Room")
         except ValueError as exc:
@@ -74,10 +81,15 @@ async def rsong(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         current = room.current()
         status = f"Current song: {current.title}" if current else "Room is ready. Add a song with /rplay."
-    await update.effective_message.reply_text(
-        f"<b>{escape(room.chat_title)}</b>\n{escape(status)}\n\n"
-        f"{escape(room.share_url)}\n\nOpen the link, then tap Open Music Room in this bot.",
-        parse_mode="HTML", reply_markup=join_button(room),
+    hint = ("Tap Join Music Room to open the player directly in Telegram. Enable sound once to listen."
+            if settings.main_app_ready else
+            "Tap Open Player in Bot, then Open Music Room. "
+            "The bot owner can enable direct joins with the Main Mini App setting in BotFather.")
+    await reply(update.effective_message,
+        f"{emoji('music')} <b>ONICHAN MUSIC ROOM</b>\n"
+        f"<b>{escape(room.chat_title)}</b>\n\n{escape(status)}\n\n"
+        f"{emoji('spark')} {escape(hint)}",
+        reply_markup=join_button(room),
         link_preview_options=LinkPreviewOptions(is_disabled=True),
     )
 
@@ -92,8 +104,9 @@ async def rplay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         user = update.effective_user
         text = await enqueue(room, query, user.id, user.first_name or "Listener")
-    await update.effective_message.reply_text(
-        text, reply_markup=join_button(room), parse_mode=None)
+    await reply(update.effective_message,
+        f"{emoji('music')} <b>Music queue</b>\n\n{escape(text)}",
+        reply_markup=join_button(room))
 
 
 async def rlisteners(update: Update, _context: ContextTypes.DEFAULT_TYPE):
@@ -101,7 +114,7 @@ async def rlisteners(update: Update, _context: ContextTypes.DEFAULT_TYPE):
     if not room:
         return
     listeners = sorted(room.listeners.values(), key=lambda entry: entry["joined_at"])
-    lines = [f"<b>Listening now: {len(listeners)}</b>"]
+    lines = [f"{emoji('spark')} <b>Listening now: {len(listeners)}</b>"]
     for person in listeners[:40]:
         username = f" @{escape(person['username'])}" if person.get("username") else ""
         host = " · host" if person["id"] == room.host_id else ""
@@ -111,8 +124,7 @@ async def rlisteners(update: Update, _context: ContextTypes.DEFAULT_TYPE):
             break
     if not listeners:
         lines.append("Nobody has opened the player yet.")
-    await update.effective_message.reply_text(
-        "\n".join(lines), parse_mode="HTML", reply_markup=join_button(room))
+    await reply(update.effective_message, "\n".join(lines), reply_markup=join_button(room))
 
 
 async def control(update: Update, _context: ContextTypes.DEFAULT_TYPE):
@@ -141,7 +153,8 @@ async def control(update: Update, _context: ContextTypes.DEFAULT_TYPE):
         rooms.skip(room)
         text = "Skipped to the next song." if room.current() else "Queue finished. Add another song."
     await web.push_state(room)
-    await update.effective_message.reply_text(text, reply_markup=join_button(room))
+    await reply(update.effective_message,
+        f"{emoji('music')} <b>{escape(text)}</b>", reply_markup=join_button(room))
 
 
 async def help_command(update: Update, _context: ContextTypes.DEFAULT_TYPE):
@@ -153,7 +166,8 @@ async def help_command(update: Update, _context: ContextTypes.DEFAULT_TYPE):
         "/rlisteners — see who is listening\n"
         "/rend — close the room (host/admin)\n\n"
         "Add this bot as a group admin so it can verify listeners. "
-        "Each person opens the room link, taps Open Music Room in this bot, then enables audio. "
+        "Join Music Room opens the Main Mini App directly when enabled. "
+        "Each listener enables audio once. "
         "Rooms reset when the server restarts."
     )
 
@@ -173,11 +187,10 @@ async def launch_room(update: Update, context):
     except ValueError as exc:
         await update.effective_message.reply_text(str(exc))
         return
-    keyboard = InlineKeyboardMarkup([[InlineKeyboardButton(
-        "Open Music Room", web_app=WebAppInfo(url=url))]])
-    await update.effective_message.reply_text(
-        f"{room.chat_title}\nTap below to open the shared music player.",
-        reply_markup=keyboard, parse_mode=None)
+    await reply(update.effective_message,
+        f"{emoji('music')} <b>{escape(room.chat_title)}</b>\n"
+        "Open the shared player below. No Replit account is needed for the published app.",
+        reply_markup=room_buttons(room, player_url=url))
 
 
 async def dispatch_update(data: dict, bot):

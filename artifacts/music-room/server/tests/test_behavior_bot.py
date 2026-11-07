@@ -19,7 +19,8 @@ class BotBehavior(RoomCase):
         room = rooms.rooms[rooms.by_chat[-100]]
         self.assertEqual(room.status, "playing")
         reply = message.effective_message.reply_text.call_args
-        self.assertIn("https://t.me/music_room_test_bot?start=mr_", reply.args[0])
+        self.assertEqual(reply.kwargs["reply_markup"].inline_keyboard[0][0].url,
+                         f"https://t.me/music_room_test_bot?startapp=music_{rooms.by_chat[-100]}&mode=fullscreen")
         self.assertIn("&lt;song&gt;", reply.args[0])
         self.assertEqual(reply.kwargs["reply_markup"].inline_keyboard[0][0].url, room.share_url)
         await commands.rsong(message, SimpleNamespace(args=[]))
@@ -31,7 +32,8 @@ class BotBehavior(RoomCase):
             await commands.rsong(message, SimpleNamespace(args=["nothing"]))
         text = message.effective_message.reply_text.call_args.args[0]
         self.assertIn("No playable song", text)
-        self.assertIn("https://t.me/", text)
+        markup = message.effective_message.reply_text.call_args.kwargs["reply_markup"]
+        self.assertIn("https://t.me/", markup.inline_keyboard[0][0].url)
 
     async def test_private_commands_do_not_create_group_rooms(self):
         message = update(chat_type="private")
@@ -115,7 +117,8 @@ class BotBehavior(RoomCase):
         bot = SimpleNamespace(
             username="existing_bot", initialize=AsyncMock(), shutdown=AsyncMock(),
             get_my_commands=AsyncMock(return_value=[BotCommand("help", "Existing help")]),
-            set_my_commands=AsyncMock(), get_me=AsyncMock())
+            set_my_commands=AsyncMock(), get_me=AsyncMock(return_value=SimpleNamespace(
+                username="existing_bot", has_main_web_app=True)))
         with patch("telegram.Bot", return_value=bot) as factory:
             runtime = TelegramRuntime()
             await runtime.start()

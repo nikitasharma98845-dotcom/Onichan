@@ -13,7 +13,7 @@ const clampVol = (v: number) => (Number.isFinite(v) ? Math.min(100, Math.max(0, 
 
 function RetryButton({ onClick, label = 'Try again' }: { onClick: () => void; label?: string }) {
   return (
-    <button onClick={onClick} className="press ink-shadow inline-flex items-center gap-2 rounded-full border-2 border-foreground bg-primary px-5 py-3 font-semibold text-primary-foreground" data-testid="button-retry">
+    <button onClick={onClick} className="btn-candy candy-magenta inline-flex items-center gap-2 rounded-full px-5 py-3 font-semibold text-primary-foreground" data-testid="button-retry">
       <RefreshCw className="h-4 w-4" /> {label}
     </button>
   );
@@ -122,7 +122,7 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
         <header className="flex items-center justify-between gap-3">
           <Wordmark />
           <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground" data-testid="text-sync-status">
-            <span className={`h-2 w-2 rounded-full ${online ? 'bg-[hsl(168_55%_38%)]' : 'bg-accent'}`} />
+            <span className={`h-2 w-2 rounded-full ${online ? 'bg-secondary' : 'bg-destructive'} ${online ? 'pop-in' : 'animate-pulse'}`} />
             {online ? (rtt != null ? `synced · ${rtt}ms` : 'synced') : 'offline'}
           </div>
         </header>
@@ -138,7 +138,7 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
 
             <YtPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} volume={volume} serverNow={serverNow} send={send} />
 
-            <div className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 sm:p-5" data-testid="section-now-playing">
+            <div className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 ink-shadow sm:p-5" data-testid="section-now-playing">
               {room.track ? (
                 <div className="mb-4">
                   <p className="font-display text-xl font-bold leading-tight sm:text-2xl" data-testid="text-track-title">{room.track.title}</p>
