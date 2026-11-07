@@ -51,6 +51,80 @@ paths:
           description: Search limit reached
         "503":
           description: YouTube search unavailable
+  /music-room/internal/command:
+    post:
+      operationId: forwardMusicRoomBotCommand
+      tags: [music-room-internal]
+      summary: Authenticated server-only handoff from the existing bot poller
+      security:
+        - MusicRoomBridgeSignature: []
+      parameters:
+        - in: header
+          name: X-Music-Timestamp
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-Music-Nonce
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomBotUpdate"
+      responses:
+        "200":
+          description: Command handled by the shared room service
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRoomCommandAck"
+        "401":
+          description: Missing, stale, replayed or invalid bridge signature
+        "400":
+          description: Unsupported or malformed music command
+        "503":
+          description: Music Room is not ready
+  /music-room/internal/health:
+    post:
+      operationId: checkMusicRoomBotBridge
+      tags: [music-room-internal]
+      summary: Verify the existing bot can reach the room service as the same bot identity
+      security:
+        - MusicRoomBridgeSignature: []
+      parameters:
+        - in: header
+          name: X-Music-Timestamp
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-Music-Nonce
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomBotProbe"
+      responses:
+        "200":
+          description: Main bot and player service are connected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRoomCommandAck"
+        "401":
+          description: Invalid bridge signature
+        "403":
+          description: Wrong bot identity
+        "503":
+          description: Player service is not ready
   /healthz:
     get:
       operationId: healthCheck
@@ -65,7 +139,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 components:
+  securitySchemes:
+    MusicRoomBridgeSignature:
+      type: apiKey
+      in: header
+      name: X-Music-Signature
+      description: HMAC-SHA256 of the exact body, timestamp and unique nonce using a domain-separated bot-token key
   schemas:
+    MusicRoomBotProbe:
+      type: object
+      required: [bot_id]
+      properties:
+        bot_id:
+          type: integer
+    MusicRoomBotUpdate:
+      type: object
+      required: [update_id, message]
+      properties:
+        update_id:
+          type: integer
+        message:
+          type: object
+          additionalProperties: true
+    MusicRoomCommandAck:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
     MusicRoomCommand:
       type: object
       required: [command, description]
@@ -76,7 +177,7 @@ components:
           type: string
     MusicRoomConfig:
       type: object
-      required: [configured, bot_status, bot_username, app_short_name, message, missing_settings, commands, active_rooms, websocket_path, room_path]
+      required: [configured, bot_status, bot_username, message, missing_settings, commands, active_rooms, websocket_path, room_path]
       properties:
         configured:
           type: boolean
@@ -85,8 +186,6 @@ components:
           enum: [unconfigured, starting, online, error, stopped]
         bot_username:
           type: [string, "null"]
-        app_short_name:
-          type: string
         message:
           type: string
         missing_settings:
@@ -129,6 +228,10 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        roomId:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+          description: Room reference from the private Web App button URL; signed Telegram identity and group membership are still required
     MusicRoomSearchResults:
       type: object
       required: [tracks]

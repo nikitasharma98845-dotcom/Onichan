@@ -2,7 +2,7 @@ import os
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from helpers import RoomCase, track, update
+from helpers import RoomCase, TOKEN, main_bridge, track, update
 from room import commands, web
 from room.bot import TelegramRuntime
 from room.config import settings
@@ -19,7 +19,7 @@ class BotBehavior(RoomCase):
         room = rooms.rooms[rooms.by_chat[-100]]
         self.assertEqual(room.status, "playing")
         reply = message.effective_message.reply_text.call_args
-        self.assertIn("https://t.me/music_room_test_bot/room?startapp=", reply.args[0])
+        self.assertIn("https://t.me/music_room_test_bot?start=mr_", reply.args[0])
         self.assertIn("&lt;song&gt;", reply.args[0])
         self.assertEqual(reply.kwargs["reply_markup"].inline_keyboard[0][0].url, room.share_url)
         await commands.rsong(message, SimpleNamespace(args=[]))
@@ -85,7 +85,7 @@ class BotBehavior(RoomCase):
     async def test_all_requested_command_handlers_are_registered(self):
         app = SimpleNamespace(add_handler=lambda handler: handlers.append(handler))
         handlers = []
-        commands.register(app)
+        main_bridge.register_music_room_handlers(app)
         names = set().union(*(handler.commands for handler in handlers))
         self.assertTrue({"rsong", "rplay", "rpause", "rresume", "rskip", "rlisteners", "rend"} <= names)
 
@@ -103,15 +103,33 @@ class BotBehavior(RoomCase):
         with self.assertRaises(ValueError):
             manager.add(room, track())
 
-    async def test_missing_or_shared_token_never_starts_another_poller(self):
+    async def test_missing_token_does_not_start_client(self):
         with patch.object(settings, "token", ""):
             runtime = TelegramRuntime()
             await runtime.start()
             self.assertEqual(runtime.status, "unconfigured")
-            self.assertIsNone(runtime.application)
-        with patch.dict(os.environ, {"BOT_TOKEN": "synthetic-shared-token"}):
-            with patch.object(settings, "token", "synthetic-shared-token"):
-                runtime = TelegramRuntime()
-                await runtime.start()
-                self.assertEqual(runtime.status, "error")
-                self.assertIsNone(runtime.application)
+            self.assertIsNone(runtime.bot)
+
+    async def test_existing_bot_client_preserves_menu_and_has_no_poller(self):
+        from telegram import BotCommand
+        bot = SimpleNamespace(
+            username="existing_bot", initialize=AsyncMock(), shutdown=AsyncMock(),
+            get_my_commands=AsyncMock(return_value=[BotCommand("help", "Existing help")]),
+            set_my_commands=AsyncMock(), get_me=AsyncMock())
+        with patch("telegram.Bot", return_value=bot) as factory:
+            runtime = TelegramRuntime()
+            await runtime.start()
+            self.assertEqual(runtime.status, "online")
+            factory.assert_called_once_with(TOKEN)
+            menu = bot.set_my_commands.call_args.args[0]
+            self.assertEqual(menu[0].command, "help")
+            self.assertTrue({"rsong", "rplay", "rend"} <= {item.command for item in menu})
+            self.assertFalse(hasattr(runtime, "application"))
+            self.assertFalse(hasattr(runtime, "updater"))
+            await runtime.stop()
+            bot.shutdown.assert_awaited_once()
+
+    async def test_separate_music_token_is_not_used(self):
+        from room.config import Settings
+        with patch.dict(os.environ, {"BOT_TOKEN": TOKEN, "MUSIC_ROOM_BOT_TOKEN": "unused-test-token"}):
+            self.assertEqual(Settings().token, TOKEN)

@@ -15,7 +15,6 @@ export const GetMusicRoomConfigResponse = zod.object({
   "configured": zod.boolean(),
   "bot_status": zod.enum(['unconfigured', 'starting', 'online', 'error', 'stopped']),
   "bot_username": zod.string().nullable(),
-  "app_short_name": zod.string(),
   "message": zod.string(),
   "missing_settings": zod.array(zod.string()),
   "commands": zod.array(zod.object({
@@ -35,11 +34,13 @@ export const searchMusicTracksBodyInitDataMax = 16384;
 
 export const searchMusicTracksBodyQueryMax = 200;
 
+export const searchMusicTracksBodyRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
 
 
 export const SearchMusicTracksBody = zod.object({
   "initData": zod.string().min(1).max(searchMusicTracksBodyInitDataMax),
-  "query": zod.string().min(1).max(searchMusicTracksBodyQueryMax)
+  "query": zod.string().min(1).max(searchMusicTracksBodyQueryMax),
+  "roomId": zod.string().regex(searchMusicTracksBodyRoomIdRegExp).optional().describe('Room reference from the private Web App button URL; signed Telegram identity and group membership are still required')
 })
 
 export const SearchMusicTracksResponse = zod.object({
@@ -50,6 +51,41 @@ export const SearchMusicTracksResponse = zod.object({
   "thumbnail": zod.string().nullable(),
   "added_by": zod.string().nullable()
 }))
+})
+
+
+/**
+ * @summary Authenticated server-only handoff from the existing bot poller
+ */
+export const ForwardMusicRoomBotCommandHeader = zod.object({
+  "X-Music-Timestamp": zod.string(),
+  "X-Music-Nonce": zod.string()
+})
+
+export const ForwardMusicRoomBotCommandBody = zod.object({
+  "update_id": zod.number().int(),
+  "message": zod.record(zod.string(), zod.unknown())
+})
+
+export const ForwardMusicRoomBotCommandResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Verify the existing bot can reach the room service as the same bot identity
+ */
+export const CheckMusicRoomBotBridgeHeader = zod.object({
+  "X-Music-Timestamp": zod.string(),
+  "X-Music-Nonce": zod.string()
+})
+
+export const CheckMusicRoomBotBridgeBody = zod.object({
+  "bot_id": zod.number().int()
+})
+
+export const CheckMusicRoomBotBridgeResponse = zod.object({
+  "ok": zod.boolean()
 })
 
 

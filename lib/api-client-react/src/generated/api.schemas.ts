@@ -5,6 +5,21 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface MusicRoomBotProbe {
+  bot_id: number;
+}
+
+export type MusicRoomBotUpdateMessage = { [key: string]: unknown };
+
+export interface MusicRoomBotUpdate {
+  update_id: number;
+  message: MusicRoomBotUpdateMessage;
+}
+
+export interface MusicRoomCommandAck {
+  ok: boolean;
+}
+
 export interface MusicRoomCommand {
   command: string;
   description: string;
@@ -26,7 +41,6 @@ export interface MusicRoomConfig {
   bot_status: MusicRoomConfigBotStatus;
   /** @nullable */
   bot_username: string | null;
-  app_short_name: string;
   message: string;
   missing_settings: string[];
   commands: MusicRoomCommand[];
@@ -56,6 +70,11 @@ export interface MusicRoomSearchInput {
      * @maxLength 200
      */
   query: string;
+  /**
+     * Room reference from the private Web App button URL; signed Telegram identity and group membership are still required
+     * @pattern ^[A-Za-z0-9_-]{1,64}$
+     */
+  roomId?: string;
 }
 
 export interface MusicRoomSearchResults {

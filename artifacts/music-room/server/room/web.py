@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import json
+import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -12,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import InitDataError, verify_init_data
+from .bridge import router as bridge_router
 from .config import COMMANDS, settings
 from .manager import Room, now_ms, rooms
 from .rate_limit import limits
@@ -43,6 +45,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Music Room", lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
+app.include_router(bridge_router)
 
 
 @app.middleware("http")
@@ -64,13 +67,17 @@ async def health():
 @app.get("/api/music-room/config")
 async def public_config():
     from .bot import runtime
+    missing = [] if settings.token else ["BOT_TOKEN"]
+    try:
+        settings.launch_url("setup")
+    except ValueError:
+        missing.append("MUSIC_ROOM_PUBLIC_URL")
     return {
-        "configured": bool(settings.token and not settings.conflicts_with_onichan),
+        "configured": not missing,
         "bot_status": runtime.status,
         "bot_username": settings.bot_username or None,
-        "app_short_name": settings.app_short_name,
         "message": runtime.message,
-        "missing_settings": [] if settings.token else ["MUSIC_ROOM_BOT_TOKEN"],
+        "missing_settings": missing,
         "commands": COMMANDS,
         "active_rooms": len(rooms.rooms),
         "websocket_path": settings.websocket_path,
@@ -89,12 +96,18 @@ async def can_control(room: Room, uid: int) -> bool:
         return False
 
 
-async def authenticated_room(init_data: str) -> tuple[Room, dict]:
+async def authenticated_room(init_data: str, room_id: str | None = None) -> tuple[Room, dict]:
     try:
         info = verify_init_data(init_data, settings.token)
     except InitDataError as exc:
         raise HTTPException(401, str(exc)) from None
-    room = rooms.rooms.get(info["room_id"] or "")
+    signed_room = info["room_id"]
+    if signed_room and room_id and signed_room != room_id:
+        raise HTTPException(403, "The room reference does not match the Telegram launch.")
+    reference = signed_room or room_id or ""
+    if not isinstance(reference, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", reference):
+        raise HTTPException(404, "Open the room using its Telegram join link.")
+    room = rooms.rooms.get(reference)
     if not room:
         raise HTTPException(404, "This room has ended. Create another with /rsong.")
     user = info["user"]
@@ -111,11 +124,12 @@ class SearchInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     init_data: str = Field(alias="initData", min_length=1, max_length=16384)
     query: str = Field(min_length=1, max_length=200)
+    room_id: str | None = Field(default=None, alias="roomId", pattern=r"^[A-Za-z0-9_-]{1,64}$")
 
 
 @app.post("/api/music-room/search")
 async def music_search(body: SearchInput):
-    _room, user = await authenticated_room(body.init_data)
+    _room, user = await authenticated_room(body.init_data, body.room_id)
     if not limits.allow("search", user["id"], 10):
         raise HTTPException(429, "Please wait a minute before searching again.",
                             headers={"Retry-After": "60"})
@@ -239,7 +253,7 @@ async def ws_endpoint(ws: WebSocket):
         first = await asyncio.wait_for(read_message(ws, 20000), timeout=10)
         if first.get("type", "join") != "join":
             raise ValueError("Join the room first.")
-        room, user = await authenticated_room(first.get("initData", ""))
+        room, user = await authenticated_room(first.get("initData", ""), first.get("roomId"))
     except HTTPException as exc:
         code = {401: "unauthenticated", 403: "forbidden", 404: "room_not_found"}[exc.status_code]
         await ws.send_json({"type": "error", "code": code, "message": exc.detail})

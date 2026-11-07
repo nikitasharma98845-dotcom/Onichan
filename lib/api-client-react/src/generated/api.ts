@@ -21,6 +21,9 @@ import type {
 
 import type {
   HealthStatus,
+  MusicRoomBotProbe,
+  MusicRoomBotUpdate,
+  MusicRoomCommandAck,
   MusicRoomConfig,
   MusicRoomSearchInput,
   MusicRoomSearchResults
@@ -216,6 +219,182 @@ export const useSearchMusicTracks = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSearchMusicTracksMutationOptions(options));
+    }
+
+export const getForwardMusicRoomBotCommandUrl = () => {
+
+
+
+
+  return `/api/music-room/internal/command`
+}
+
+/**
+ * @summary Authenticated server-only handoff from the existing bot poller
+ */
+export const forwardMusicRoomBotCommand = async (musicRoomBotUpdate: MusicRoomBotUpdate, options?: Parameters<typeof customFetch>[1]): Promise<MusicRoomCommandAck> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MusicRoomCommandAck>(getForwardMusicRoomBotCommandUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomBotUpdate)
+  }
+);}
+
+
+
+
+
+export const getForwardMusicRoomBotCommandMutationKey = () => ['forwardMusicRoomBotCommand'] as const;
+
+export const getForwardMusicRoomBotCommandMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>, TError,ForwardMusicRoomBotCommandMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>, TError,ForwardMusicRoomBotCommandMutationVariables, TContext> => {
+
+const mutationKey = getForwardMusicRoomBotCommandMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>, ForwardMusicRoomBotCommandMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  forwardMusicRoomBotCommand(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ForwardMusicRoomBotCommandMutationResult = NonNullable<Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>>
+    export type ForwardMusicRoomBotCommandMutationBody = BodyType<MusicRoomBotUpdate>
+    export type ForwardMusicRoomBotCommandMutationError = ErrorType<void>
+    export type ForwardMusicRoomBotCommandMutationVariables = {data: BodyType<MusicRoomBotUpdate>}
+
+    /**
+ * @summary Authenticated server-only handoff from the existing bot poller
+ */
+export const useForwardMusicRoomBotCommand = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>, TError,ForwardMusicRoomBotCommandMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof forwardMusicRoomBotCommand>>,
+        TError,
+        ForwardMusicRoomBotCommandMutationVariables,
+        TContext
+      > => {
+      return useMutation(getForwardMusicRoomBotCommandMutationOptions(options));
+    }
+
+export const getCheckMusicRoomBotBridgeUrl = () => {
+
+
+
+
+  return `/api/music-room/internal/health`
+}
+
+/**
+ * @summary Verify the existing bot can reach the room service as the same bot identity
+ */
+export const checkMusicRoomBotBridge = async (musicRoomBotProbe: MusicRoomBotProbe, options?: Parameters<typeof customFetch>[1]): Promise<MusicRoomCommandAck> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MusicRoomCommandAck>(getCheckMusicRoomBotBridgeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomBotProbe)
+  }
+);}
+
+
+
+
+
+export const getCheckMusicRoomBotBridgeMutationKey = () => ['checkMusicRoomBotBridge'] as const;
+
+export const getCheckMusicRoomBotBridgeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMusicRoomBotBridge>>, TError,CheckMusicRoomBotBridgeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkMusicRoomBotBridge>>, TError,CheckMusicRoomBotBridgeMutationVariables, TContext> => {
+
+const mutationKey = getCheckMusicRoomBotBridgeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkMusicRoomBotBridge>>, CheckMusicRoomBotBridgeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkMusicRoomBotBridge(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckMusicRoomBotBridgeMutationResult = NonNullable<Awaited<ReturnType<typeof checkMusicRoomBotBridge>>>
+    export type CheckMusicRoomBotBridgeMutationBody = BodyType<MusicRoomBotProbe>
+    export type CheckMusicRoomBotBridgeMutationError = ErrorType<void>
+    export type CheckMusicRoomBotBridgeMutationVariables = {data: BodyType<MusicRoomBotProbe>}
+
+    /**
+ * @summary Verify the existing bot can reach the room service as the same bot identity
+ */
+export const useCheckMusicRoomBotBridge = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkMusicRoomBotBridge>>, TError,CheckMusicRoomBotBridgeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkMusicRoomBotBridge>>,
+        TError,
+        CheckMusicRoomBotBridgeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckMusicRoomBotBridgeMutationOptions(options));
     }
 
 export const getHealthCheckUrl = () => {

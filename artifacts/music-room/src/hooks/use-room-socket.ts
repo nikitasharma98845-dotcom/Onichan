@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import type { Listener, RoomState, Viewer } from '@/lib/room';
+import { getRoomReference } from '@/lib/telegram';
 
 export type Phase = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'fatal';
 
 const FATAL = [4401, 4403, 4404];
 
 export function useRoomSocket(initData: string, wsPath: string) {
+  const roomId = getRoomReference();
   const [phase, setPhase] = useState<Phase>('connecting');
   const [room, setRoom] = useState<RoomState | null>(null);
   const [viewer, setViewer] = useState<Viewer | null>(null);
@@ -93,7 +95,7 @@ export function useRoomSocket(initData: string, wsPath: string) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'ping', t0: Date.now() }));
       };
       ws.onopen = () => {
-        ws.send(JSON.stringify({ type: 'join', initData }));
+        ws.send(JSON.stringify({ type: 'join', initData, roomId }));
         setPhase('open');
         ping();
         firstPing = setTimeout(ping, 1200);
@@ -132,7 +134,7 @@ export function useRoomSocket(initData: string, wsPath: string) {
       wsRef.current?.close(1000);
       wsRef.current = null;
     };
-  }, [initData, wsPath, nonce]);
+  }, [initData, wsPath, roomId, nonce]);
 
   const send = useCallback((payload: Record<string, unknown>) => {
     const ws = wsRef.current;

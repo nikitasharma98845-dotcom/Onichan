@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { CornerDownLeft, Loader2, Plus, Search, X } from 'lucide-react';
 import { useSearchMusicTracks, type MusicRoomTrack } from '@workspace/api-client-react';
 import { fmtTime } from '@/lib/room';
-import { haptic } from '@/lib/telegram';
+import { getRoomReference, haptic } from '@/lib/telegram';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type Props = { initData: string; send: (p: Record<string, unknown>) => boolean; online: boolean };
@@ -29,7 +29,7 @@ export function SearchPanel({ initData, send, online }: Props) {
     if (!query) return;
     setLastQuery(query);
     try {
-      const res = await search.mutateAsync({ data: { initData, query } });
+      const res = await search.mutateAsync({ data: { initData, query, roomId: getRoomReference() } });
       setResults(res.tracks);
     } catch {
       setResults(null);

@@ -13,7 +13,6 @@ export interface MusicRoomConfig {
   bot_status: MusicRoomConfigBotStatus;
   /** @nullable */
   bot_username: string | null;
-  app_short_name: string;
   message: string;
   missing_settings: string[];
   commands: MusicRoomCommand[];

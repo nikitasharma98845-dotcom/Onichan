@@ -107,7 +107,7 @@ export function Onboarding({ config, onRefresh, refreshing }: { config: MusicRoo
         <section className="mt-5 grid gap-5 sm:grid-cols-3">
           {[
             ['Start', 'Someone in the group sends /rsong with a song name. The bot opens a room and posts the link.'],
-            ['Join', 'Everyone taps the link. Tap once more to turn your sound on, and you are in sync.'],
+            ['Join', 'Tap the room link, then Open Music Room inside the bot. Enable sound to listen together.'],
             ['Pass the aux', 'Anyone can queue songs. The host and group admins pause, skip and seek for all.'],
           ].map(([t, d], i) => (
             <div key={t} className={`rounded-[1.5rem] border-2 border-foreground p-5 ${i === 1 ? 'bg-primary text-primary-foreground' : 'bg-card'}`}>

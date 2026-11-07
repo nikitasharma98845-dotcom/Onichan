@@ -1,7 +1,6 @@
 import hashlib, hmac, json, os, sys, time
 from urllib.parse import urlencode
-os.environ["MUSIC_ROOM_BOT_TOKEN"] = TOKEN = "123456:ABCdefTest"
-os.environ["MUSIC_ROOM_DISABLE_POLLING"] = "1"
+os.environ["BOT_TOKEN"] = TOKEN = "123456:ABCdefTest"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect

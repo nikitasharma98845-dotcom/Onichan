@@ -1,4 +1,4 @@
-"""Single-worker server: rooms and the dedicated Telegram poller share memory."""
+"""Single-worker room service; only the existing Onichan process polls Telegram."""
 
 import logging
 import os

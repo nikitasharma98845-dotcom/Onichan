@@ -21,6 +21,11 @@ export function getInitData(): string {
   return getWebApp()?.initData ?? '';
 }
 
+export function getRoomReference(): string | undefined {
+  const value = new URL(window.location.href).searchParams.get('room');
+  return value && /^[A-Za-z0-9_-]{1,64}$/.test(value) ? value : undefined;
+}
+
 export function initTelegram() {
   const app = getWebApp();
   if (!app) return;

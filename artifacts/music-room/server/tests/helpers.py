@@ -4,26 +4,35 @@ import json
 import os
 import time
 import unittest
+import importlib.util
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from urllib.parse import urlencode
 
-os.environ["MUSIC_ROOM_DISABLE_POLLING"] = "1"
-os.environ["MUSIC_ROOM_BOT_TOKEN"] = TOKEN = "123456:ABCdefTest"
+os.environ["BOT_TOKEN"] = TOKEN = "123456:ABCdefTest"
 
 from fastapi.testclient import TestClient
-from room import web, youtube
+from room import bridge, web, youtube
 from room.config import settings
 from room.manager import Track, rooms
 from room.rate_limit import limits
 
 
-def signed(uid=7, room_id="", **fields):
+_spec = importlib.util.spec_from_file_location(
+    "main_music_bridge", Path(__file__).resolve().parents[4] / "bot_src/modules/music_room_bridge.py")
+main_bridge = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(main_bridge)
+
+
+def signed(uid=7, room_id=None, **fields):
     payload = {
         "user": json.dumps({"id": uid, "first_name": "Test Listener", "username": "listener"}),
-        "auth_date": str(int(time.time())), "start_param": room_id,
+        "auth_date": str(int(time.time())),
         **fields,
     }
+    if room_id is not None:
+        payload["start_param"] = room_id
     text = "\n".join(f"{key}={value}" for key, value in sorted(payload.items()))
     key = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
     return urlencode({**payload, "hash": hmac.new(key, text.encode(), hashlib.sha256).hexdigest()})
@@ -49,9 +58,11 @@ class RoomCase(unittest.IsolatedAsyncioTestCase):
         web.sockets.clear()
         limits.events.clear()
         youtube._cache.clear()
+        bridge._nonces.clear()
         self.patchers = [
             patch.object(settings, "token", TOKEN),
             patch.object(settings, "bot_username", "music_room_test_bot"),
+            patch.object(settings, "public_url", "https://music.example/music-room/room"),
             patch.object(web, "is_member", AsyncMock(return_value=True)),
             patch.object(web, "is_admin", AsyncMock(return_value=False)),
         ]
@@ -68,6 +79,7 @@ class RoomCase(unittest.IsolatedAsyncioTestCase):
         web.sockets.clear()
         limits.events.clear()
         youtube._cache.clear()
+        bridge._nonces.clear()
 
     def room(self, with_track=True):
         room = rooms.get_or_create(-100, 7, "Test Group")

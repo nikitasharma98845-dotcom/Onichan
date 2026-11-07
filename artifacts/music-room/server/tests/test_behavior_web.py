@@ -45,7 +45,7 @@ class WebBehavior(RoomCase):
         with patch.object(settings, "token", ""):
             config = self.client.get("/api/music-room/config").json()
             self.assertFalse(config["configured"])
-            self.assertEqual(config["missing_settings"], ["MUSIC_ROOM_BOT_TOKEN"])
+            self.assertEqual(config["missing_settings"], ["BOT_TOKEN"])
 
     async def test_search_auth_and_membership_are_required_even_for_host(self):
         room = self.room()
@@ -59,6 +59,30 @@ class WebBehavior(RoomCase):
         response = self.client.post(endpoint, json={
             "initData": signed(room_id="missing"), "query": "song"})
         self.assertEqual(response.status_code, 404)
+
+    async def test_private_web_app_room_reference_still_requires_signed_identity_and_membership(self):
+        room = self.room()
+        with patch.object(web, "search_tracks", AsyncMock(return_value=[track()])):
+            body = {"initData": signed(), "roomId": room.room_id, "query": "song"}
+            self.assertEqual(self.client.post("/api/music-room/search", json=body).status_code, 200)
+            body["initData"] = "unsigned"
+            self.assertEqual(self.client.post("/api/music-room/search", json=body).status_code, 401)
+            body["initData"] = signed()
+            web.is_member.return_value = False
+            self.assertEqual(self.client.post("/api/music-room/search", json=body).status_code, 403)
+
+    async def test_private_web_app_socket_joins_with_verified_user_and_room_query(self):
+        room = self.room()
+        with self.client.websocket_connect(settings.websocket_path) as connection:
+            connection.send_json({"type": "join", "initData": signed(), "roomId": room.room_id})
+            self.assertEqual(connection.receive_json()["room_id"], room.room_id)
+            self.assertEqual(connection.receive_json()["type"], "listeners")
+
+    async def test_signed_and_explicit_room_references_cannot_conflict(self):
+        room = self.room()
+        response = self.client.post("/api/music-room/search", json={
+            "initData": signed(room_id=room.room_id), "roomId": "another_room", "query": "song"})
+        self.assertEqual(response.status_code, 403)
 
     async def test_search_returns_real_adapter_results_and_enforces_rate_limit(self):
         room = self.room()

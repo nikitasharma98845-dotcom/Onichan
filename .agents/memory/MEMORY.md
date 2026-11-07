@@ -4,3 +4,4 @@
 - [Publishing image size](publishing-image-size.md) — exclude caches and unused tool installs explicitly; preserve runtime dependencies and account for base layers.
 - [Cancellation privacy](cancellation-privacy.md) — Python 3.14 shielded cancellations can log raw errors even when the inner exception is later consumed.
 - [Anthropic transport compatibility](anthropic-transport-compatibility.md) — native adapters and SDKs can use different HTTPX types; verify real client construction offline.
+- [OpenAPI payload schemas](openapi-payload-schemas.md) — named component schemas avoid duplicate body-type exports in the paired client/Zod generators.

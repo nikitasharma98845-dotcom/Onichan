@@ -21820,6 +21820,9 @@ def main():
         except Exception as _pe:
             print(f"⚠️ Pyrogram startup error: {_pe}")
 
+        from modules.music_room_bridge import check_music_room_service
+        await check_music_room_service(app.bot)
+
     async def _on_shutdown(app):
         from modules.agent_chat import close_agent_client
         await close_agent_client()
@@ -21874,6 +21877,9 @@ def main():
     # text and photos cannot be consumed by unrelated bot features.
     from modules.agent_chat import register_agent_handlers
     register_agent_handlers(application)
+
+    from modules.music_room_bridge import register_music_room_handlers
+    register_music_room_handlers(application)
 
     # Add handlers
     # ── Custodial Wallet Commands ─────────────────────────────────────

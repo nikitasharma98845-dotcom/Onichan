@@ -7,7 +7,11 @@
  */
 
 export * from './healthStatus';
+export * from './musicRoomBotProbe';
+export * from './musicRoomBotUpdate';
+export * from './musicRoomBotUpdateMessage';
 export * from './musicRoomCommand';
+export * from './musicRoomCommandAck';
 export * from './musicRoomConfig';
 export * from './musicRoomConfigBotStatus';
 export * from './musicRoomSearchInput';

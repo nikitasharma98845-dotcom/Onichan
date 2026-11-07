@@ -17,4 +17,9 @@ export interface MusicRoomSearchInput {
      * @maxLength 200
      */
   query: string;
+  /**
+     * Room reference from the private Web App button URL; signed Telegram identity and group membership are still required
+     * @pattern ^[A-Za-z0-9_-]{1,64}$
+     */
+  roomId?: string;
 }

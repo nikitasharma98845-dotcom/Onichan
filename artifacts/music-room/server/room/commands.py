@@ -1,9 +1,10 @@
 """Telegram group commands for the same in-memory rooms used by the Mini App."""
 
 from html import escape
+from types import SimpleNamespace
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Update
-from telegram.ext import Application, CommandHandler, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions, Update, WebAppInfo
+from telegram.ext import ContextTypes
 
 from . import web
 from .config import settings
@@ -75,7 +76,7 @@ async def rsong(update: Update, context: ContextTypes.DEFAULT_TYPE):
         status = f"Current song: {current.title}" if current else "Room is ready. Add a song with /rplay."
     await update.effective_message.reply_text(
         f"<b>{escape(room.chat_title)}</b>\n{escape(status)}\n\n"
-        f"{escape(room.share_url)}\n\nOpen the link in Telegram to listen together.",
+        f"{escape(room.share_url)}\n\nOpen the link, then tap Open Music Room in this bot.",
         parse_mode="HTML", reply_markup=join_button(room),
         link_preview_options=LinkPreviewOptions(is_disabled=True),
     )
@@ -152,14 +153,42 @@ async def help_command(update: Update, _context: ContextTypes.DEFAULT_TYPE):
         "/rlisteners — see who is listening\n"
         "/rend — close the room (host/admin)\n\n"
         "Add this bot as a group admin so it can verify listeners. "
-        "Each person opens the Join Music Room link and taps to enable audio. "
+        "Each person opens the room link, taps Open Music Room in this bot, then enables audio. "
         "Rooms reset when the server restarts."
     )
 
 
-def register(application: Application):
-    application.add_handler(CommandHandler(["start", "help"], help_command))
-    application.add_handler(CommandHandler("rsong", rsong))
-    application.add_handler(CommandHandler("rplay", rplay))
-    application.add_handler(CommandHandler("rlisteners", rlisteners))
-    application.add_handler(CommandHandler(["rpause", "rresume", "rskip", "rend"], control))
+async def launch_room(update: Update, context):
+    room_id = context.args[0][3:]
+    room = rooms.rooms.get(room_id)
+    if not room:
+        await update.effective_message.reply_text(
+            "This room has ended. Use /rsong in your group to create another.")
+        return
+    if not web.is_member or not await web.is_member(room.chat_id, update.effective_user.id):
+        await update.effective_message.reply_text("Join the Telegram group before opening its music room.")
+        return
+    try:
+        url = settings.launch_url(room.room_id)
+    except ValueError as exc:
+        await update.effective_message.reply_text(str(exc))
+        return
+    keyboard = InlineKeyboardMarkup([[InlineKeyboardButton(
+        "Open Music Room", web_app=WebAppInfo(url=url))]])
+    await update.effective_message.reply_text(
+        f"{room.chat_title}\nTap below to open the shared music player.",
+        reply_markup=keyboard, parse_mode=None)
+
+
+async def dispatch_update(data: dict, bot):
+    """Called only after the main poller's signed handoff has been verified."""
+    update = Update.de_json(data, bot)
+    words = update.effective_message.text.split()
+    command = words[0].split("@")[0].lower()
+    context = SimpleNamespace(args=words[1:])
+    if command == "/start":
+        await launch_room(update, context)
+    else:
+        handler = {"/rsong": rsong, "/rplay": rplay, "/rlisteners": rlisteners,
+                   "/rpause": control, "/rresume": control, "/rskip": control, "/rend": control}[command]
+        await handler(update, context)
