@@ -7,6 +7,8 @@
  */
 
 export * from './healthStatus';
+export * from './musicRoomAudioLink';
+export * from './musicRoomAudioLinkInput';
 export * from './musicRoomBotProbe';
 export * from './musicRoomBotUpdate';
 export * from './musicRoomBotUpdateMessage';
@@ -19,6 +21,7 @@ export * from './musicRoomIdentity';
 export * from './musicRoomSearchInput';
 export * from './musicRoomSearchResults';
 export * from './musicRoomTrack';
+export * from './musicRoomTrackMediaType';
 export * from './roomSpotifyConnect';
 export * from './roomSpotifyImportInput';
 export * from './roomSpotifyItem';

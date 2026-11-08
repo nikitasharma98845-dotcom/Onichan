@@ -47,6 +47,8 @@ export const SearchMusicTracksBody = zod.object({
   "roomId": zod.string().regex(searchMusicTracksBodyRoomIdRegExp).optional().describe('Room reference from the private Web App button URL; signed Telegram identity and group membership are still required')
 })
 
+export const searchMusicTracksResponseTracksItemMediaTypeDefault = `video`;
+
 export const SearchMusicTracksResponse = zod.object({
   "tracks": zod.array(zod.object({
   "id": zod.string(),
@@ -56,8 +58,34 @@ export const SearchMusicTracksResponse = zod.object({
   "added_by": zod.string().nullable(),
   "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
   "source_url": zod.string().nullish(),
-  "source_name": zod.string().nullish()
+  "source_name": zod.string().nullish(),
+  "media_type": zod.enum(['video', 'audio']).default(searchMusicTracksResponseTracksItemMediaTypeDefault).describe('Existing YouTube tracks are video; direct audio is never extracted from YouTube'),
+  "audio_url": zod.string().nullish().describe('Public direct audio source for audio tracks only; never a bot credential or media proxy')
 }))
+})
+
+
+/**
+ * Does not download, extract, proxy or queue media. Queue additions use the authenticated add_audio WebSocket request with a correlated acknowledgement.
+ * @summary Validate a public direct-audio link before this listener loads its metadata
+ */
+export const validateRoomAudioLinkBodyOneInitDataMax = 16384;
+
+export const validateRoomAudioLinkBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+export const validateRoomAudioLinkBodyTwoUrlMax = 1400;
+
+
+
+export const ValidateRoomAudioLinkBody = zod.object({
+  "initData": zod.string().min(1).max(validateRoomAudioLinkBodyOneInitDataMax),
+  "roomId": zod.string().regex(validateRoomAudioLinkBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "url": zod.string().min(1).max(validateRoomAudioLinkBodyTwoUrlMax),
+  "can_share": zod.boolean().describe('The listener confirms permission to share this audio and connect room members to its external host')
+}))
+
+export const ValidateRoomAudioLinkResponse = zod.object({
+  "url": zod.string()
 })
 
 
@@ -222,6 +250,8 @@ export const ResolveRoomSpotifyTracksBody = zod.object({
   "item_ids": zod.array(zod.string()).min(1).max(resolveRoomSpotifyTracksBodyTwoItemIdsMax)
 }))
 
+export const resolveRoomSpotifyTracksResponseItemsItemCandidatesItemMediaTypeDefault = `video`;
+
 export const ResolveRoomSpotifyTracksResponse = zod.object({
   "job_id": zod.string(),
   "kind": zod.enum(['resolve', 'import']),
@@ -244,7 +274,9 @@ export const ResolveRoomSpotifyTracksResponse = zod.object({
   "added_by": zod.string().nullable(),
   "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
   "source_url": zod.string().nullish(),
-  "source_name": zod.string().nullish()
+  "source_name": zod.string().nullish(),
+  "media_type": zod.enum(['video', 'audio']).default(resolveRoomSpotifyTracksResponseItemsItemCandidatesItemMediaTypeDefault).describe('Existing YouTube tracks are video; direct audio is never extracted from YouTube'),
+  "audio_url": zod.string().nullish().describe('Public direct audio source for audio tracks only; never a bot credential or media proxy')
 })),
   "suggested_id": zod.string().nullable(),
   "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
@@ -275,6 +307,8 @@ export const GetRoomSpotifyJobBody = zod.object({
   "job_id": zod.string()
 }))
 
+export const getRoomSpotifyJobResponseItemsItemCandidatesItemMediaTypeDefault = `video`;
+
 export const GetRoomSpotifyJobResponse = zod.object({
   "job_id": zod.string(),
   "kind": zod.enum(['resolve', 'import']),
@@ -297,7 +331,9 @@ export const GetRoomSpotifyJobResponse = zod.object({
   "added_by": zod.string().nullable(),
   "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
   "source_url": zod.string().nullish(),
-  "source_name": zod.string().nullish()
+  "source_name": zod.string().nullish(),
+  "media_type": zod.enum(['video', 'audio']).default(getRoomSpotifyJobResponseItemsItemCandidatesItemMediaTypeDefault).describe('Existing YouTube tracks are video; direct audio is never extracted from YouTube'),
+  "audio_url": zod.string().nullish().describe('Public direct audio source for audio tracks only; never a bot credential or media proxy')
 })),
   "suggested_id": zod.string().nullable(),
   "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
@@ -328,6 +364,8 @@ export const CancelRoomSpotifyJobBody = zod.object({
   "job_id": zod.string()
 }))
 
+export const cancelRoomSpotifyJobResponseItemsItemCandidatesItemMediaTypeDefault = `video`;
+
 export const CancelRoomSpotifyJobResponse = zod.object({
   "job_id": zod.string(),
   "kind": zod.enum(['resolve', 'import']),
@@ -350,7 +388,9 @@ export const CancelRoomSpotifyJobResponse = zod.object({
   "added_by": zod.string().nullable(),
   "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
   "source_url": zod.string().nullish(),
-  "source_name": zod.string().nullish()
+  "source_name": zod.string().nullish(),
+  "media_type": zod.enum(['video', 'audio']).default(cancelRoomSpotifyJobResponseItemsItemCandidatesItemMediaTypeDefault).describe('Existing YouTube tracks are video; direct audio is never extracted from YouTube'),
+  "audio_url": zod.string().nullish().describe('Public direct audio source for audio tracks only; never a bot credential or media proxy')
 })),
   "suggested_id": zod.string().nullable(),
   "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
@@ -389,6 +429,8 @@ export const ImportRoomSpotifyTracksBody = zod.object({
 })).min(1).max(importRoomSpotifyTracksBodyTwoSelectionsMax)
 }))
 
+export const importRoomSpotifyTracksResponseItemsItemCandidatesItemMediaTypeDefault = `video`;
+
 export const ImportRoomSpotifyTracksResponse = zod.object({
   "job_id": zod.string(),
   "kind": zod.enum(['resolve', 'import']),
@@ -411,7 +453,9 @@ export const ImportRoomSpotifyTracksResponse = zod.object({
   "added_by": zod.string().nullable(),
   "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
   "source_url": zod.string().nullish(),
-  "source_name": zod.string().nullish()
+  "source_name": zod.string().nullish(),
+  "media_type": zod.enum(['video', 'audio']).default(importRoomSpotifyTracksResponseItemsItemCandidatesItemMediaTypeDefault).describe('Existing YouTube tracks are video; direct audio is never extracted from YouTube'),
+  "audio_url": zod.string().nullish().describe('Public direct audio source for audio tracks only; never a bot credential or media proxy')
 })),
   "suggested_id": zod.string().nullable(),
   "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),

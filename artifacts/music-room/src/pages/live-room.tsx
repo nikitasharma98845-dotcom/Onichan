@@ -4,7 +4,8 @@ import { useRoomSocket } from '@/hooks/use-room-socket';
 import { Eq, Shell, StateScreen, Wordmark } from '@/components/brand';
 import { YtPlayer } from '@/components/room/yt-player';
 import { Transport } from '@/components/room/transport';
-import { SearchPanel } from '@/components/room/search-panel';
+import { RequestPanel } from '@/components/room/request-panel';
+import { AudioPlayer } from '@/components/room/audio-player';
 import { ListenersPanel, QueuePanel, SharePanel } from '@/components/room/side-panels';
 import { SpotifyPanel } from '@/components/room/spotify-panel';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -139,7 +140,11 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
               <h1 className="mt-1 truncate font-display text-3xl font-extrabold sm:text-4xl" data-testid="text-chat-title">{room.chat_title}</h1>
             </div>
 
-            <YtPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} serverNow={serverNow} send={send} />
+            {room.track?.media_type === 'audio' ? (
+              <AudioPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} serverNow={serverNow} send={send} request={request} />
+            ) : (
+              <YtPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} serverNow={serverNow} send={send} />
+            )}
 
             <div className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 ink-shadow sm:p-5" data-testid="section-now-playing">
               {room.track ? (
@@ -153,7 +158,7 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
               <Transport room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} onVolume={setVolume} serverNow={serverNow} request={request} />
             </div>
 
-            <SearchPanel initData={initData} request={request} online={online} />
+            <RequestPanel initData={initData} request={request} online={online} fallbackRoomId={String(room.room_id)} />
             <SpotifyPanel initData={initData} fallbackRoomId={String(room.room_id)} online={online} />
           </main>
 

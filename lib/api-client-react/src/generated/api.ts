@@ -21,6 +21,8 @@ import type {
 
 import type {
   HealthStatus,
+  MusicRoomAudioLink,
+  MusicRoomAudioLinkInput,
   MusicRoomBotProbe,
   MusicRoomBotUpdate,
   MusicRoomCommandAck,
@@ -229,6 +231,95 @@ export const useSearchMusicTracks = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSearchMusicTracksMutationOptions(options));
+    }
+
+export const getValidateRoomAudioLinkUrl = () => {
+
+
+
+
+  return `/api/music-room/audio/validate`
+}
+
+/**
+ * Does not download, extract, proxy or queue media. Queue additions use the authenticated add_audio WebSocket request with a correlated acknowledgement.
+ * @summary Validate a public direct-audio link before this listener loads its metadata
+ */
+export const validateRoomAudioLink = async (musicRoomAudioLinkInput: MusicRoomAudioLinkInput, options?: Parameters<typeof customFetch>[1]): Promise<MusicRoomAudioLink> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<MusicRoomAudioLink>(getValidateRoomAudioLinkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomAudioLinkInput)
+  }
+);}
+
+
+
+
+
+export const getValidateRoomAudioLinkMutationKey = () => ['validateRoomAudioLink'] as const;
+
+export const getValidateRoomAudioLinkMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateRoomAudioLink>>, TError,ValidateRoomAudioLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof validateRoomAudioLink>>, TError,ValidateRoomAudioLinkMutationVariables, TContext> => {
+
+const mutationKey = getValidateRoomAudioLinkMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateRoomAudioLink>>, ValidateRoomAudioLinkMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  validateRoomAudioLink(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateRoomAudioLinkMutationResult = NonNullable<Awaited<ReturnType<typeof validateRoomAudioLink>>>
+    export type ValidateRoomAudioLinkMutationBody = BodyType<MusicRoomAudioLinkInput>
+    export type ValidateRoomAudioLinkMutationError = ErrorType<void>
+    export type ValidateRoomAudioLinkMutationVariables = {data: BodyType<MusicRoomAudioLinkInput>}
+
+    /**
+ * @summary Validate a public direct-audio link before this listener loads its metadata
+ */
+export const useValidateRoomAudioLink = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateRoomAudioLink>>, TError,ValidateRoomAudioLinkMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof validateRoomAudioLink>>,
+        TError,
+        ValidateRoomAudioLinkMutationVariables,
+        TContext
+      > => {
+      return useMutation(getValidateRoomAudioLinkMutationOptions(options));
     }
 
 export const getGetRoomSpotifyStatusUrl = () => {

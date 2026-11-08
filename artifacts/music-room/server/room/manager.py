@@ -14,7 +14,7 @@ def now_ms() -> int:
 
 @dataclass
 class Track:
-    id: str            # YouTube video id
+    id: str            # YouTube video id or a direct-audio source identity
     title: str
     duration_sec: int
     thumbnail: str | None = None
@@ -22,6 +22,8 @@ class Track:
     entry_id: str | None = None
     source_url: str | None = None
     source_name: str | None = None
+    media_type: str = "video"
+    audio_url: str | None = None
 
 
 @dataclass

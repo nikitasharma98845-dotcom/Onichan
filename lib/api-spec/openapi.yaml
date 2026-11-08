@@ -51,6 +51,35 @@ paths:
           description: Search limit reached
         "503":
           description: YouTube search unavailable
+  /music-room/audio/validate:
+    post:
+      operationId: validateRoomAudioLink
+      tags: [music-room]
+      summary: Validate a public direct-audio link before this listener loads its metadata
+      description: Does not download, extract, proxy or queue media. Queue additions use the authenticated add_audio WebSocket request with a correlated acknowledgement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomAudioLinkInput"
+      responses:
+        "200":
+          description: A validated public HTTPS audio URL; playback still depends on the source and device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MusicRoomAudioLink"
+        "400":
+          description: Unsupported audio URL or sharing consent missing
+        "401":
+          description: Telegram Mini App authentication required
+        "403":
+          description: Group membership required
+        "404":
+          description: Room closed or missing
+        "429":
+          description: Audio validation limit reached
   /music-room/spotify/status:
     post:
       operationId: getRoomSpotifyStatus
@@ -399,6 +428,33 @@ components:
           type: [string, "null"]
         source_name:
           type: [string, "null"]
+        media_type:
+          type: string
+          enum: [video, audio]
+          default: video
+          description: Existing YouTube tracks are video; direct audio is never extracted from YouTube
+        audio_url:
+          type: [string, "null"]
+          description: Public direct audio source for audio tracks only; never a bot credential or media proxy
+    MusicRoomAudioLinkInput:
+      allOf:
+        - $ref: "#/components/schemas/MusicRoomIdentity"
+        - type: object
+          required: [url, can_share]
+          properties:
+            url:
+              type: string
+              minLength: 1
+              maxLength: 1400
+            can_share:
+              type: boolean
+              description: The listener confirms permission to share this audio and connect room members to its external host
+    MusicRoomAudioLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
     MusicRoomIdentity:
       type: object
       required: [initData, roomId]

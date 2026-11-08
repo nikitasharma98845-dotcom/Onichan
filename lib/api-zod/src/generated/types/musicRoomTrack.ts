@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { MusicRoomTrackMediaType } from './musicRoomTrackMediaType';
 
 export interface MusicRoomTrack {
   id: string;
@@ -23,4 +24,11 @@ export interface MusicRoomTrack {
   source_url?: string | null;
   /** @nullable */
   source_name?: string | null;
+  /** Existing YouTube tracks are video; direct audio is never extracted from YouTube */
+  media_type?: MusicRoomTrackMediaType;
+  /**
+     * Public direct audio source for audio tracks only; never a bot credential or media proxy
+     * @nullable
+     */
+  audio_url?: string | null;
 }

@@ -65,6 +65,17 @@ export interface MusicRoomConfig {
   premium_emojis?: boolean;
 }
 
+/**
+ * Existing YouTube tracks are video; direct audio is never extracted from YouTube
+ */
+export type MusicRoomTrackMediaType = typeof MusicRoomTrackMediaType[keyof typeof MusicRoomTrackMediaType];
+
+
+export const MusicRoomTrackMediaType = {
+  video: 'video',
+  audio: 'audio',
+} as const;
+
 export interface MusicRoomTrack {
   id: string;
   title: string;
@@ -82,6 +93,13 @@ export interface MusicRoomTrack {
   source_url?: string | null;
   /** @nullable */
   source_name?: string | null;
+  /** Existing YouTube tracks are video; direct audio is never extracted from YouTube */
+  media_type?: MusicRoomTrackMediaType;
+  /**
+     * Public direct audio source for audio tracks only; never a bot credential or media proxy
+     * @nullable
+     */
+  audio_url?: string | null;
 }
 
 export interface MusicRoomIdentity {
@@ -92,6 +110,20 @@ export interface MusicRoomIdentity {
   initData: string;
   /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
   roomId: string;
+}
+
+export type MusicRoomAudioLinkInput = MusicRoomIdentity & {
+  /**
+     * @minLength 1
+     * @maxLength 1400
+     */
+  url: string;
+  /** The listener confirms permission to share this audio and connect room members to its external host */
+  can_share: boolean;
+};
+
+export interface MusicRoomAudioLink {
+  url: string;
 }
 
 export interface RoomSpotifyStatus {

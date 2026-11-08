@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import InitDataError, verify_init_data
+from .audio_links import audio_track, validate_audio_url
 from .bridge import router as bridge_router
 from .config import COMMANDS, settings
 from .manager import Room, now_ms, rooms
@@ -163,6 +164,27 @@ async def music_search(body: SearchInput):
         raise HTTPException(503, str(exc)) from None
     return {"tracks": [asdict(track) for track in tracks]}
 
+class AudioLinkInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    init_data: str = Field(alias="initData", min_length=1, max_length=16384)
+    room_id: str = Field(alias="roomId", pattern=r"^[A-Za-z0-9_-]{1,64}$")
+    url: str = Field(min_length=1, max_length=1400)
+    can_share: bool = Field(strict=True)
+
+
+@app.post("/api/music-room/audio/validate")
+async def validate_music_audio(body: AudioLinkInput):
+    _room, user = await authenticated_room(body.init_data, body.room_id)
+    if not limits.allow("audio_validate", user["id"], 10):
+        raise HTTPException(429, "Please wait a minute before checking another audio link.",
+                            headers={"Retry-After": "60"})
+    if body.can_share is not True:
+        raise HTTPException(400, "Confirm that you can share this audio with the room.")
+    try:
+        return {"url": await validate_audio_url(body.url)}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
 
 async def broadcast(room_id: str, msg: dict):
     for conns in list(sockets.get(room_id, {}).values()):
@@ -232,12 +254,21 @@ async def handle_message(ws: WebSocket, room: Room, user: dict, msg: dict):
             await push_state(room)
     elif kind == "embed_error":
         cur, playback_id = room.current(), msg.get("playback_id")
-        if (cur and msg.get("code") in (100, 101, 150)
+        if (cur and cur.media_type == "video" and msg.get("code") in (100, 101, 150)
                 and isinstance(playback_id, str) and msg.get("entry_id") == cur.entry_id
                 and await can_control(room, uid)
                 and rooms.skip(room, playback_id=playback_id, unavailable=True)):
             await push_state(room)
             await toast(ws, "YouTube does not allow this track in the room. Skipped.")
+    elif kind == "add_audio":
+        if not limits.allow("add", uid, 3):
+            raise ValueError("You can add up to 3 songs per minute. Please wait.")
+        track = await audio_track(msg, user["first_name"])
+        await require_member(room, uid)
+        position = rooms.add(room, track)
+        entry_id = room.queue[room.index + position].entry_id
+        await push_state(room)
+        return {"message": "Audio confirmed in the queue.", "entry_id": entry_id}
     elif kind == "add":
         video_id = msg.get("video_id")
         query = msg.get("query", "")
@@ -322,7 +353,7 @@ async def dispatch_request(ws: WebSocket, room: Room, user: dict, msg: dict):
                              sort_keys=True, separators=(",", ":"))
     response = {"type": "ack", "request_id": request_id, "ok": False, "message": ""}
     try:
-        if msg.get("type") not in ("add", "control", "queue"):
+        if msg.get("type") not in ("add", "add_audio", "control", "queue"):
             raise ValueError("Unknown room request.")
         await require_member(room, user["id"])
         cached = room.receipts.get((user["id"], request_id))
