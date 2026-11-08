@@ -11,6 +11,7 @@ const code = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText;
 const track = (id) => ({ id, title: `Recording ${id}`, duration_sec: 200, thumbnail: null, added_by: 'Synthetic' });
+const flush = () => new Promise((resolve) => setImmediate(resolve));
 const deferred = () => {
   let resolve, reject;
   const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
@@ -100,8 +101,13 @@ function harness() {
   assert.equal(h.find('text-search-error'), undefined);
   assert.equal(h.find('button-search').props.disabled, true);
   h.searches[1].resolve({ tracks: [track('fresh')] });
+  await flush();
+  assert.equal(h.adds.length, 1);
+  assert.equal(JSON.stringify(h.adds[0].payload), JSON.stringify({ type: 'add', video_id: 'fresh' }));
+  h.adds[0].resolve({ ok: true, request_id: h.adds[0].id });
   await fresh;
   assert.ok(h.find('button-add-result-fresh'));
+  assert.match(h.text(), /\bQueued\b/);
   assert.equal(h.find('button-search').props.disabled, false);
 }
 // Reverse success order must never replace fresh results with older ones.
@@ -109,24 +115,31 @@ function harness() {
   const h = harness();
   h.type('old'); const old = h.submit();
   h.type('new'); const fresh = h.submit();
-  h.searches[1].resolve({ tracks: [track('new')] }); await fresh;
+  h.searches[1].resolve({ tracks: [track('new')] });
+  await flush();
+  h.adds[0].resolve({ ok: true, request_id: h.adds[0].id });
+  await fresh;
   h.searches[0].resolve({ tracks: [track('old')] }); await old;
   assert.ok(h.find('button-add-result-new'));
   assert.equal(h.find('button-add-result-old'), undefined);
 }
-// Local lock is synchronous; only a positive ack confirms. Retry reuses ID.
+// The first match is automatically added; only a positive ack confirms and retry reuses ID.
 {
   const h = harness();
   h.type('song'); const pending = h.submit();
-  h.searches[0].resolve({ tracks: [track('chosen')] }); await pending;
+  h.searches[0].resolve({ tracks: [track('chosen'), track('other')] });
+  await flush();
+  assert.equal(h.adds.length, 1);
+  assert.equal(JSON.stringify(h.adds[0].payload), JSON.stringify({ type: 'add', video_id: 'chosen' }));
   const button = h.find('button-add-result-chosen');
   const attempt = button.props.onClick();
-  await button.props.onClick(); // Double click before React's next render.
+  await button.props.onClick(); // The pending automatic add blocks duplicate clicks.
   assert.equal(h.adds.length, 1);
   assert.match(h.text(), /Sending/);
   assert.doesNotMatch(h.text(), /\bQueued\b/);
   h.adds[0].reject(new Error('Not accepted'));
   await attempt;
+  await pending;
   assert.equal(h.find('button-add-result-chosen').props.disabled, false);
   assert.match(h.text(), /Retry/);
   const retry = h.find('button-add-result-chosen').props.onClick();
@@ -144,4 +157,4 @@ function harness() {
   h.searches[0].resolve({ tracks: [track('unmounted')] }); await pending;
   assert.equal(h.find('button-add-result-unmounted'), undefined);
 }
-console.log('PASS: actual SearchPanel late clear/error/success suppression, pending double-click lock, server-confirmed additions, retry identity and unmount guards.');
+console.log('PASS: actual SearchPanel first-match auto-queue, stale-search suppression, pending duplicate lock, server-confirmed retry and unmount guards.');

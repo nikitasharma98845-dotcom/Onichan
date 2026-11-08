@@ -6,3 +6,4 @@
 - [Anthropic transport compatibility](anthropic-transport-compatibility.md) — native adapters and SDKs can use different HTTPX types; verify real client construction offline.
 - [OpenAPI payload schemas](openapi-payload-schemas.md) — named payloads avoid duplicate exports; shared allOf bases must remain extensible.
 - [Music Room access and playback](music-room-access.md) — free for everyone; playback must stay inside the Mini App, not native audio or voice chats.
+- [Music Room async UI tests](music-room-async-ui-tests.md) — deferred search callbacks may need a macrotask flush before assertions on follow-up requests.

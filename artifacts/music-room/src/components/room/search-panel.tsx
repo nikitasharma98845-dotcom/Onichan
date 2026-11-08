@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, CornerDownLeft, Loader2, Plus, RotateCw, Search, X } from 'lucide-react';
+import { Check, Loader2, Plus, RotateCw, Search, X } from 'lucide-react';
 import { useSearchMusicTracks, type MusicRoomTrack } from '@workspace/api-client-react';
 import { fmtTime } from '@/lib/room';
 import { getRoomReference, haptic } from '@/lib/telegram';
@@ -52,6 +52,11 @@ export function SearchPanel({ initData, request, online }: Props) {
       const res = await search.mutateAsync({ data: { initData, query, roomId: getRoomReference() } });
       if (gen !== searchGen.current || !mounted.current) return;
       setResults(res.tracks);
+      if (res.tracks.length > 0) {
+        setLoading(false);
+        const first = res.tracks[0];
+        await doAdd(`v:${first.id}`, { video_id: first.id });
+      }
     } catch (err) {
       if (gen !== searchGen.current || !mounted.current) return;
       setResults(null);
@@ -94,10 +99,6 @@ export function SearchPanel({ initData, request, online }: Props) {
     }
   };
 
-  const typed = q.trim();
-  const typedKey = `q:${typed}`;
-  const typedState = adds[typedKey];
-
   return (
     <section className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 sm:p-5" data-testid="section-search">
       <div className="mb-3 flex items-baseline justify-between">
@@ -131,25 +132,14 @@ export function SearchPanel({ initData, request, online }: Props) {
             </button>
           )}
         </label>
-        <button type="submit" disabled={!typed || loading} className="btn-candy candy-teal rounded-xl px-4 font-semibold" data-testid="button-search">
+        <button type="submit" disabled={!q.trim() || loading || !online} className="btn-candy candy-teal rounded-xl px-4 font-semibold" data-testid="button-search">
           {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Searching" /> : 'Find'}
         </button>
       </form>
 
-      {typed && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-          <button
-            onClick={() => doAdd(typedKey, { query: typed }, clear)}
-            disabled={!online || typedState?.status === 'pending' || typedState?.status === 'confirmed'}
-            className="inline-flex items-center gap-1.5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-40"
-            data-testid="button-add-typed"
-          >
-            {typedState?.status === 'pending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CornerDownLeft className="h-3.5 w-3.5" />}
-            {typedState?.status === 'failed' ? 'Retry queueing' : 'Just queue the top match for'} "{typed}"
-          </button>
-          {typedState?.status === 'failed' && <span role="alert" className="text-destructive">{typedState.message}</span>}
-        </div>
-      )}
+      <p className="mt-2 text-xs text-muted-foreground" data-testid="text-auto-queue-hint">
+        {online ? 'Find a song to add the top YouTube match. It starts if the room is idle.' : 'Reconnect to the room before searching and adding a song.'}
+      </p>
 
       <div className="mt-4" aria-live="polite">
         {loading && (
