@@ -73,6 +73,168 @@ export interface MusicRoomTrack {
   thumbnail: string | null;
   /** @nullable */
   added_by: string | null;
+  /**
+     * Unique queue occurrence; null for an unqueued search candidate
+     * @nullable
+     */
+  entry_id?: string | null;
+  /** @nullable */
+  source_url?: string | null;
+  /** @nullable */
+  source_name?: string | null;
+}
+
+export interface MusicRoomIdentity {
+  /**
+     * @minLength 1
+     * @maxLength 16384
+     */
+  initData: string;
+  /** @pattern ^[A-Za-z0-9_-]{1,64}$ */
+  roomId: string;
+}
+
+export interface RoomSpotifyStatus {
+  configured: boolean;
+  connected: boolean;
+  /** @nullable */
+  expires_at: number | null;
+  /** @nullable */
+  callback_url: string | null;
+  message: string;
+  quota_mode: string;
+  /** @nullable */
+  active_job_id: string | null;
+}
+
+export interface RoomSpotifyConnect {
+  authorize_url: string;
+}
+
+export type RoomSpotifyPreviewInput = MusicRoomIdentity & {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  playlist_url: string;
+  consent: boolean;
+};
+
+export type RoomSpotifyPageInput = MusicRoomIdentity & {
+  preview_id: string;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  offset: number;
+};
+
+export interface RoomSpotifyItem {
+  item_id: string;
+  title: string;
+  artists: string;
+  duration_sec: number;
+  /** @nullable */
+  source_url: string | null;
+  supported: boolean;
+  /** @nullable */
+  reason: string | null;
+}
+
+export interface RoomSpotifyPreview {
+  preview_id: string;
+  name: string;
+  source_url: string;
+  total: number;
+  items: RoomSpotifyItem[];
+  offset: number;
+  /** @nullable */
+  next_offset: number | null;
+  expires_at: number;
+}
+
+export type RoomSpotifyResolveInput = MusicRoomIdentity & {
+  preview_id: string;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  item_ids: string[];
+};
+
+export type RoomSpotifyJobInput = MusicRoomIdentity & {
+  job_id: string;
+};
+
+export interface RoomSpotifySelection {
+  item_id: string;
+  video_id: string;
+}
+
+export type RoomSpotifyImportInput = RoomSpotifyJobInput & {
+  consent: boolean;
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  selections: RoomSpotifySelection[];
+};
+
+export type RoomSpotifyJobItemStatus = typeof RoomSpotifyJobItemStatus[keyof typeof RoomSpotifyJobItemStatus];
+
+
+export const RoomSpotifyJobItemStatus = {
+  pending: 'pending',
+  ready: 'ready',
+  unavailable: 'unavailable',
+  queued: 'queued',
+  failed: 'failed',
+} as const;
+
+export interface RoomSpotifyJobItem {
+  source: RoomSpotifyItem;
+  candidates: MusicRoomTrack[];
+  /** @nullable */
+  suggested_id: string | null;
+  status: RoomSpotifyJobItemStatus;
+  message: string;
+  /** @nullable */
+  entry_id: string | null;
+}
+
+export type RoomSpotifyJobKind = typeof RoomSpotifyJobKind[keyof typeof RoomSpotifyJobKind];
+
+
+export const RoomSpotifyJobKind = {
+  resolve: 'resolve',
+  import: 'import',
+} as const;
+
+export type RoomSpotifyJobStatus = typeof RoomSpotifyJobStatus[keyof typeof RoomSpotifyJobStatus];
+
+
+export const RoomSpotifyJobStatus = {
+  resolving: 'resolving',
+  ready: 'ready',
+  importing: 'importing',
+  waiting: 'waiting',
+  completed: 'completed',
+  partial: 'partial',
+  cancelled: 'cancelled',
+  error: 'error',
+} as const;
+
+export interface RoomSpotifyJob {
+  job_id: string;
+  kind: RoomSpotifyJobKind;
+  status: RoomSpotifyJobStatus;
+  items: RoomSpotifyJobItem[];
+  processed: number;
+  total: number;
+  queued: number;
+  message: string;
+  retry_after: number;
+  expires_at: number;
 }
 
 export interface MusicRoomSearchInput {

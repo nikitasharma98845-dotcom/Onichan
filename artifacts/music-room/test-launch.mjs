@@ -52,3 +52,4 @@ assert.equal(entryRedirect('?tgWebAppStartParam=referral_123'), undefined);
 assert.equal(entryRedirect('?tgWebAppStartParam=https://evil.example'), undefined);
 assert.equal(entryRedirect(`?tgWebAppStartParam=music_${room}`, hash, '/music-room/room'), undefined);
 console.log('PASS: Main Mini App query/fragment parsing, signed-data preservation, safe routing and legacy references.');
+await import('./test-search.mjs');

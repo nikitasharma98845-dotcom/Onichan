@@ -14,6 +14,10 @@ export type RoomState = {
   host_id: number | null;
   share_url: string;
   version: number;
+  playback_id: string;
+  has_previous: boolean;
+  shuffle: boolean;
+  repeat: 'off' | 'one' | 'all';
   status: 'idle' | 'playing' | 'paused';
   track: MusicRoomTrack | null;
   started_at: number;
@@ -23,6 +27,9 @@ export type RoomState = {
   queue_count: number;
   viewer?: Viewer;
 };
+
+export type RoomAck = { request_id: string; ok: boolean; message: string; entry_id?: string };
+export type RoomRequest = (payload: Record<string, unknown>, requestId?: string) => Promise<RoomAck>;
 
 export type Listener = {
   id: number;

@@ -54,7 +54,7 @@ with c.websocket_connect(WS) as host:
         assert a["status"] == b["status"] == "paused" and a["track"]["id"] == "aaa", a
         print("guest skip + early ended ignored; host pause ->", a["status"], a["track"]["id"])
         host.send_json({"type": "control", "action": "skip"})
-        a = guest.receive_json(); host.receive_json(); assert a["track"]["id"] == "bbb" and a["status"] == "playing"
+        a = guest.receive_json(); host.receive_json(); assert a["track"]["id"] == "bbb" and a["status"] == "paused"
         print("host skip ->", a["track"]["id"])
     lh = host.receive_json(); assert [u["id"] for u in lh["listeners"]] == [7]
     print("guest left ->", [u["id"] for u in lh["listeners"]])

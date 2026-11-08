@@ -51,6 +51,172 @@ paths:
           description: Search limit reached
         "503":
           description: YouTube search unavailable
+  /music-room/spotify/status:
+    post:
+      operationId: getRoomSpotifyStatus
+      tags: [music-room]
+      summary: User-scoped Spotify connection and import status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomIdentity"
+      responses:
+        "200":
+          description: No provider credentials are returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyStatus"
+  /music-room/spotify/connect:
+    post:
+      operationId: connectRoomSpotify
+      tags: [music-room]
+      summary: Begin a short-lived user and room bound PKCE authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomIdentity"
+      responses:
+        "200":
+          description: Single-use authorization launch URL, never an access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyConnect"
+        "503":
+          description: Spotify app setup missing or invalid
+  /music-room/spotify/disconnect:
+    post:
+      operationId: disconnectRoomSpotify
+      tags: [music-room]
+      summary: Forget this member's tokens, previews and jobs for this room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MusicRoomIdentity"
+      responses:
+        "200":
+          description: Connection forgotten
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyStatus"
+  /music-room/spotify/preview:
+    post:
+      operationId: previewRoomSpotifyPlaylist
+      tags: [music-room]
+      summary: Privately read an authorized playlist page after transfer consent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyPreviewInput"
+      responses:
+        "200":
+          description: First page, with source attribution and unsupported items
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyPreview"
+        "429":
+          description: Provider or local limit reached; Retry-After is provided
+  /music-room/spotify/page:
+    post:
+      operationId: getRoomSpotifyPage
+      tags: [music-room]
+      summary: Read another fixed-size page without following arbitrary URLs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyPageInput"
+      responses:
+        "200":
+          description: Playlist page, never silently truncated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyPreview"
+  /music-room/spotify/resolve:
+    post:
+      operationId: resolveRoomSpotifyTracks
+      tags: [music-room]
+      summary: Resolve up to fifty selected items independently on YouTube
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyResolveInput"
+      responses:
+        "200":
+          description: Background matching job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyJob"
+  /music-room/spotify/job:
+    post:
+      operationId: getRoomSpotifyJob
+      tags: [music-room]
+      summary: Poll only the authenticated member's own job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyJobInput"
+      responses:
+        "200":
+          description: Current progress and partial failures
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyJob"
+  /music-room/spotify/cancel:
+    post:
+      operationId: cancelRoomSpotifyJob
+      tags: [music-room]
+      summary: Cancel remaining work without removing already queued songs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyJobInput"
+      responses:
+        "200":
+          description: Cancelled job with honest committed progress
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyJob"
+  /music-room/spotify/import:
+    post:
+      operationId: importRoomSpotifyTracks
+      tags: [music-room]
+      summary: Confirm reviewed recordings for retry-safe rate-limited queue additions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoomSpotifyImportInput"
+      responses:
+        "200":
+          description: Import progress; completed items are not added twice on retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSpotifyJob"
   /music-room/internal/command:
     post:
       operationId: forwardMusicRoomBotCommand
@@ -226,6 +392,145 @@ components:
           type: [string, "null"]
         added_by:
           type: [string, "null"]
+        entry_id:
+          type: [string, "null"]
+          description: Unique queue occurrence; null for an unqueued search candidate
+        source_url:
+          type: [string, "null"]
+        source_name:
+          type: [string, "null"]
+    MusicRoomIdentity:
+      type: object
+      required: [initData, roomId]
+      properties:
+        initData: {type: string, minLength: 1, maxLength: 16384}
+        roomId: {type: string, pattern: "^[A-Za-z0-9_-]{1,64}$"}
+    RoomSpotifyStatus:
+      type: object
+      required: [configured, connected, expires_at, callback_url, message, quota_mode, active_job_id]
+      properties:
+        configured: {type: boolean}
+        connected: {type: boolean}
+        expires_at: {type: [integer, "null"]}
+        callback_url: {type: [string, "null"]}
+        message: {type: string}
+        quota_mode: {type: string}
+        active_job_id: {type: [string, "null"]}
+    RoomSpotifyConnect:
+      type: object
+      required: [authorize_url]
+      properties:
+        authorize_url: {type: string}
+    RoomSpotifyPreviewInput:
+      allOf:
+        - $ref: "#/components/schemas/MusicRoomIdentity"
+        - type: object
+          required: [playlist_url, consent]
+          properties:
+            playlist_url: {type: string, minLength: 1, maxLength: 500}
+            consent: {type: boolean}
+    RoomSpotifyPageInput:
+      allOf:
+        - $ref: "#/components/schemas/MusicRoomIdentity"
+        - type: object
+          required: [preview_id, offset]
+          properties:
+            preview_id: {type: string}
+            offset: {type: integer, minimum: 0, maximum: 10000}
+    RoomSpotifyItem:
+      type: object
+      required: [item_id, title, artists, duration_sec, source_url, supported, reason]
+      properties:
+        item_id: {type: string}
+        title: {type: string}
+        artists: {type: string}
+        duration_sec: {type: integer}
+        source_url: {type: [string, "null"]}
+        supported: {type: boolean}
+        reason: {type: [string, "null"]}
+    RoomSpotifyPreview:
+      type: object
+      required: [preview_id, name, source_url, total, items, offset, next_offset, expires_at]
+      properties:
+        preview_id: {type: string}
+        name: {type: string}
+        source_url: {type: string}
+        total: {type: integer}
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/RoomSpotifyItem"}
+        offset: {type: integer}
+        next_offset: {type: [integer, "null"]}
+        expires_at: {type: integer}
+    RoomSpotifyResolveInput:
+      allOf:
+        - $ref: "#/components/schemas/MusicRoomIdentity"
+        - type: object
+          required: [preview_id, item_ids]
+          properties:
+            preview_id: {type: string}
+            item_ids:
+              type: array
+              minItems: 1
+              maxItems: 50
+              items: {type: string}
+    RoomSpotifyJobInput:
+      allOf:
+        - $ref: "#/components/schemas/MusicRoomIdentity"
+        - type: object
+          required: [job_id]
+          properties:
+            job_id: {type: string}
+    RoomSpotifySelection:
+      type: object
+      required: [item_id, video_id]
+      properties:
+        item_id: {type: string}
+        video_id: {type: string}
+    RoomSpotifyImportInput:
+      allOf:
+        - $ref: "#/components/schemas/RoomSpotifyJobInput"
+        - type: object
+          required: [selections, consent]
+          properties:
+            consent: {type: boolean}
+            selections:
+              type: array
+              minItems: 1
+              maxItems: 50
+              items: {$ref: "#/components/schemas/RoomSpotifySelection"}
+    RoomSpotifyJobItem:
+      type: object
+      required: [source, candidates, suggested_id, status, message, entry_id]
+      properties:
+        source: {$ref: "#/components/schemas/RoomSpotifyItem"}
+        candidates:
+          type: array
+          items: {$ref: "#/components/schemas/MusicRoomTrack"}
+        suggested_id: {type: [string, "null"]}
+        status:
+          type: string
+          enum: [pending, ready, unavailable, queued, failed]
+        message: {type: string}
+        entry_id: {type: [string, "null"]}
+    RoomSpotifyJob:
+      type: object
+      required: [job_id, kind, status, items, processed, total, queued, message, retry_after, expires_at]
+      properties:
+        job_id: {type: string}
+        kind: {type: string, enum: [resolve, import]}
+        status:
+          type: string
+          enum: [resolving, ready, importing, waiting, completed, partial, cancelled, error]
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/RoomSpotifyJobItem"}
+        processed: {type: integer}
+        total: {type: integer}
+        queued: {type: integer}
+        message: {type: string}
+        retry_after: {type: integer}
+        expires_at: {type: integer}
     MusicRoomSearchInput:
       type: object
       required: [initData, query]

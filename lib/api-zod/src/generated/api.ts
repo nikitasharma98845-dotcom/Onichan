@@ -53,8 +53,377 @@ export const SearchMusicTracksResponse = zod.object({
   "title": zod.string(),
   "duration_sec": zod.number().int(),
   "thumbnail": zod.string().nullable(),
-  "added_by": zod.string().nullable()
+  "added_by": zod.string().nullable(),
+  "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
+  "source_url": zod.string().nullish(),
+  "source_name": zod.string().nullish()
 }))
+})
+
+
+/**
+ * @summary User-scoped Spotify connection and import status
+ */
+export const getRoomSpotifyStatusBodyInitDataMax = 16384;
+
+export const getRoomSpotifyStatusBodyRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+
+
+export const GetRoomSpotifyStatusBody = zod.object({
+  "initData": zod.string().min(1).max(getRoomSpotifyStatusBodyInitDataMax),
+  "roomId": zod.string().regex(getRoomSpotifyStatusBodyRoomIdRegExp)
+})
+
+export const GetRoomSpotifyStatusResponse = zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "expires_at": zod.number().int().nullable(),
+  "callback_url": zod.string().nullable(),
+  "message": zod.string(),
+  "quota_mode": zod.string(),
+  "active_job_id": zod.string().nullable()
+})
+
+
+/**
+ * @summary Begin a short-lived user and room bound PKCE authorization
+ */
+export const connectRoomSpotifyBodyInitDataMax = 16384;
+
+export const connectRoomSpotifyBodyRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+
+
+export const ConnectRoomSpotifyBody = zod.object({
+  "initData": zod.string().min(1).max(connectRoomSpotifyBodyInitDataMax),
+  "roomId": zod.string().regex(connectRoomSpotifyBodyRoomIdRegExp)
+})
+
+export const ConnectRoomSpotifyResponse = zod.object({
+  "authorize_url": zod.string()
+})
+
+
+/**
+ * @summary Forget this member's tokens, previews and jobs for this room
+ */
+export const disconnectRoomSpotifyBodyInitDataMax = 16384;
+
+export const disconnectRoomSpotifyBodyRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+
+
+export const DisconnectRoomSpotifyBody = zod.object({
+  "initData": zod.string().min(1).max(disconnectRoomSpotifyBodyInitDataMax),
+  "roomId": zod.string().regex(disconnectRoomSpotifyBodyRoomIdRegExp)
+})
+
+export const DisconnectRoomSpotifyResponse = zod.object({
+  "configured": zod.boolean(),
+  "connected": zod.boolean(),
+  "expires_at": zod.number().int().nullable(),
+  "callback_url": zod.string().nullable(),
+  "message": zod.string(),
+  "quota_mode": zod.string(),
+  "active_job_id": zod.string().nullable()
+})
+
+
+/**
+ * @summary Privately read an authorized playlist page after transfer consent
+ */
+export const previewRoomSpotifyPlaylistBodyOneInitDataMax = 16384;
+
+export const previewRoomSpotifyPlaylistBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+export const previewRoomSpotifyPlaylistBodyTwoPlaylistUrlMax = 500;
+
+
+
+export const PreviewRoomSpotifyPlaylistBody = zod.object({
+  "initData": zod.string().min(1).max(previewRoomSpotifyPlaylistBodyOneInitDataMax),
+  "roomId": zod.string().regex(previewRoomSpotifyPlaylistBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "playlist_url": zod.string().min(1).max(previewRoomSpotifyPlaylistBodyTwoPlaylistUrlMax),
+  "consent": zod.boolean()
+}))
+
+export const PreviewRoomSpotifyPlaylistResponse = zod.object({
+  "preview_id": zod.string(),
+  "name": zod.string(),
+  "source_url": zod.string(),
+  "total": zod.number().int(),
+  "items": zod.array(zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+})),
+  "offset": zod.number().int(),
+  "next_offset": zod.number().int().nullable(),
+  "expires_at": zod.number().int()
+})
+
+
+/**
+ * @summary Read another fixed-size page without following arbitrary URLs
+ */
+export const getRoomSpotifyPageBodyOneInitDataMax = 16384;
+
+export const getRoomSpotifyPageBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+export const getRoomSpotifyPageBodyTwoOffsetMin = 0;
+export const getRoomSpotifyPageBodyTwoOffsetMax = 10000;
+
+
+
+export const GetRoomSpotifyPageBody = zod.object({
+  "initData": zod.string().min(1).max(getRoomSpotifyPageBodyOneInitDataMax),
+  "roomId": zod.string().regex(getRoomSpotifyPageBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "preview_id": zod.string(),
+  "offset": zod.number().int().min(getRoomSpotifyPageBodyTwoOffsetMin).max(getRoomSpotifyPageBodyTwoOffsetMax)
+}))
+
+export const GetRoomSpotifyPageResponse = zod.object({
+  "preview_id": zod.string(),
+  "name": zod.string(),
+  "source_url": zod.string(),
+  "total": zod.number().int(),
+  "items": zod.array(zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+})),
+  "offset": zod.number().int(),
+  "next_offset": zod.number().int().nullable(),
+  "expires_at": zod.number().int()
+})
+
+
+/**
+ * @summary Resolve up to fifty selected items independently on YouTube
+ */
+export const resolveRoomSpotifyTracksBodyOneInitDataMax = 16384;
+
+export const resolveRoomSpotifyTracksBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+export const resolveRoomSpotifyTracksBodyTwoItemIdsMax = 50;
+
+
+
+export const ResolveRoomSpotifyTracksBody = zod.object({
+  "initData": zod.string().min(1).max(resolveRoomSpotifyTracksBodyOneInitDataMax),
+  "roomId": zod.string().regex(resolveRoomSpotifyTracksBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "preview_id": zod.string(),
+  "item_ids": zod.array(zod.string()).min(1).max(resolveRoomSpotifyTracksBodyTwoItemIdsMax)
+}))
+
+export const ResolveRoomSpotifyTracksResponse = zod.object({
+  "job_id": zod.string(),
+  "kind": zod.enum(['resolve', 'import']),
+  "status": zod.enum(['resolving', 'ready', 'importing', 'waiting', 'completed', 'partial', 'cancelled', 'error']),
+  "items": zod.array(zod.object({
+  "source": zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+}),
+  "candidates": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "duration_sec": zod.number().int(),
+  "thumbnail": zod.string().nullable(),
+  "added_by": zod.string().nullable(),
+  "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
+  "source_url": zod.string().nullish(),
+  "source_name": zod.string().nullish()
+})),
+  "suggested_id": zod.string().nullable(),
+  "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
+  "message": zod.string(),
+  "entry_id": zod.string().nullable()
+})),
+  "processed": zod.number().int(),
+  "total": zod.number().int(),
+  "queued": zod.number().int(),
+  "message": zod.string(),
+  "retry_after": zod.number().int(),
+  "expires_at": zod.number().int()
+})
+
+
+/**
+ * @summary Poll only the authenticated member's own job
+ */
+export const getRoomSpotifyJobBodyOneInitDataMax = 16384;
+
+export const getRoomSpotifyJobBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+
+
+export const GetRoomSpotifyJobBody = zod.object({
+  "initData": zod.string().min(1).max(getRoomSpotifyJobBodyOneInitDataMax),
+  "roomId": zod.string().regex(getRoomSpotifyJobBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "job_id": zod.string()
+}))
+
+export const GetRoomSpotifyJobResponse = zod.object({
+  "job_id": zod.string(),
+  "kind": zod.enum(['resolve', 'import']),
+  "status": zod.enum(['resolving', 'ready', 'importing', 'waiting', 'completed', 'partial', 'cancelled', 'error']),
+  "items": zod.array(zod.object({
+  "source": zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+}),
+  "candidates": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "duration_sec": zod.number().int(),
+  "thumbnail": zod.string().nullable(),
+  "added_by": zod.string().nullable(),
+  "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
+  "source_url": zod.string().nullish(),
+  "source_name": zod.string().nullish()
+})),
+  "suggested_id": zod.string().nullable(),
+  "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
+  "message": zod.string(),
+  "entry_id": zod.string().nullable()
+})),
+  "processed": zod.number().int(),
+  "total": zod.number().int(),
+  "queued": zod.number().int(),
+  "message": zod.string(),
+  "retry_after": zod.number().int(),
+  "expires_at": zod.number().int()
+})
+
+
+/**
+ * @summary Cancel remaining work without removing already queued songs
+ */
+export const cancelRoomSpotifyJobBodyOneInitDataMax = 16384;
+
+export const cancelRoomSpotifyJobBodyOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+
+
+export const CancelRoomSpotifyJobBody = zod.object({
+  "initData": zod.string().min(1).max(cancelRoomSpotifyJobBodyOneInitDataMax),
+  "roomId": zod.string().regex(cancelRoomSpotifyJobBodyOneRoomIdRegExp)
+}).and(zod.object({
+  "job_id": zod.string()
+}))
+
+export const CancelRoomSpotifyJobResponse = zod.object({
+  "job_id": zod.string(),
+  "kind": zod.enum(['resolve', 'import']),
+  "status": zod.enum(['resolving', 'ready', 'importing', 'waiting', 'completed', 'partial', 'cancelled', 'error']),
+  "items": zod.array(zod.object({
+  "source": zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+}),
+  "candidates": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "duration_sec": zod.number().int(),
+  "thumbnail": zod.string().nullable(),
+  "added_by": zod.string().nullable(),
+  "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
+  "source_url": zod.string().nullish(),
+  "source_name": zod.string().nullish()
+})),
+  "suggested_id": zod.string().nullable(),
+  "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
+  "message": zod.string(),
+  "entry_id": zod.string().nullable()
+})),
+  "processed": zod.number().int(),
+  "total": zod.number().int(),
+  "queued": zod.number().int(),
+  "message": zod.string(),
+  "retry_after": zod.number().int(),
+  "expires_at": zod.number().int()
+})
+
+
+/**
+ * @summary Confirm reviewed recordings for retry-safe rate-limited queue additions
+ */
+export const importRoomSpotifyTracksBodyOneOneInitDataMax = 16384;
+
+export const importRoomSpotifyTracksBodyOneOneRoomIdRegExp = new RegExp('^[A-Za-z0-9_-]{1,64}$');
+export const importRoomSpotifyTracksBodyTwoSelectionsMax = 50;
+
+
+
+export const ImportRoomSpotifyTracksBody = zod.object({
+  "initData": zod.string().min(1).max(importRoomSpotifyTracksBodyOneOneInitDataMax),
+  "roomId": zod.string().regex(importRoomSpotifyTracksBodyOneOneRoomIdRegExp)
+}).and(zod.object({
+  "job_id": zod.string()
+})).and(zod.object({
+  "consent": zod.boolean(),
+  "selections": zod.array(zod.object({
+  "item_id": zod.string(),
+  "video_id": zod.string()
+})).min(1).max(importRoomSpotifyTracksBodyTwoSelectionsMax)
+}))
+
+export const ImportRoomSpotifyTracksResponse = zod.object({
+  "job_id": zod.string(),
+  "kind": zod.enum(['resolve', 'import']),
+  "status": zod.enum(['resolving', 'ready', 'importing', 'waiting', 'completed', 'partial', 'cancelled', 'error']),
+  "items": zod.array(zod.object({
+  "source": zod.object({
+  "item_id": zod.string(),
+  "title": zod.string(),
+  "artists": zod.string(),
+  "duration_sec": zod.number().int(),
+  "source_url": zod.string().nullable(),
+  "supported": zod.boolean(),
+  "reason": zod.string().nullable()
+}),
+  "candidates": zod.array(zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "duration_sec": zod.number().int(),
+  "thumbnail": zod.string().nullable(),
+  "added_by": zod.string().nullable(),
+  "entry_id": zod.string().nullish().describe('Unique queue occurrence; null for an unqueued search candidate'),
+  "source_url": zod.string().nullish(),
+  "source_name": zod.string().nullish()
+})),
+  "suggested_id": zod.string().nullable(),
+  "status": zod.enum(['pending', 'ready', 'unavailable', 'queued', 'failed']),
+  "message": zod.string(),
+  "entry_id": zod.string().nullable()
+})),
+  "processed": zod.number().int(),
+  "total": zod.number().int(),
+  "queued": zod.number().int(),
+  "message": zod.string(),
+  "retry_after": zod.number().int(),
+  "expires_at": zod.number().int()
 })
 
 

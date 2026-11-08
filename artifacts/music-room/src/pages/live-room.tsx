@@ -6,9 +6,11 @@ import { YtPlayer } from '@/components/room/yt-player';
 import { Transport } from '@/components/room/transport';
 import { SearchPanel } from '@/components/room/search-panel';
 import { ListenersPanel, QueuePanel, SharePanel } from '@/components/room/side-panels';
+import { SpotifyPanel } from '@/components/room/spotify-panel';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const VOL_KEY = 'music-room-volume';
+const LAST_VOL_KEY = 'music-room-last-volume';
 const clampVol = (v: number) => (Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : 80);
 
 function RetryButton({ onClick, label = 'Try again' }: { onClick: () => void; label?: string }) {
@@ -43,7 +45,7 @@ function RoomSkeleton() {
 }
 
 export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: string }) {
-  const { phase, room, viewer, listeners, fatal, lastError, attempt, rtt, send, retry, serverNow } = useRoomSocket(initData, wsPath);
+  const { phase, room, viewer, listeners, fatal, lastError, attempt, rtt, send, request, retry, serverNow } = useRoomSocket(initData, wsPath);
   const [unlocked, setUnlocked] = useState(false);
   const [volume, setVolumeState] = useState(() => {
     try {
@@ -59,6 +61,7 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
     setVolumeState(c);
     try {
       window.localStorage.setItem(VOL_KEY, String(c));
+      if (c > 0) window.localStorage.setItem(LAST_VOL_KEY, String(c));
     } catch {
       /* storage unavailable in this webview */
     }
@@ -136,7 +139,7 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
               <h1 className="mt-1 truncate font-display text-3xl font-extrabold sm:text-4xl" data-testid="text-chat-title">{room.chat_title}</h1>
             </div>
 
-            <YtPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} volume={volume} serverNow={serverNow} send={send} />
+            <YtPlayer room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} serverNow={serverNow} send={send} />
 
             <div className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 ink-shadow sm:p-5" data-testid="section-now-playing">
               {room.track ? (
@@ -147,15 +150,16 @@ export function LiveRoom({ initData, wsPath }: { initData: string; wsPath: strin
               ) : (
                 <p className="mb-4 font-display text-xl font-bold text-muted-foreground" data-testid="text-no-track">Nothing playing yet</p>
               )}
-              <Transport room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} onVolume={setVolume} serverNow={serverNow} send={send} />
+              <Transport room={room} canControl={canControl} online={online} unlocked={unlocked} onUnlock={() => setUnlocked(true)} volume={volume} onVolume={setVolume} serverNow={serverNow} request={request} />
             </div>
 
-            <SearchPanel initData={initData} send={send} online={online} />
+            <SearchPanel initData={initData} request={request} online={online} />
+            <SpotifyPanel initData={initData} fallbackRoomId={String(room.room_id)} online={online} />
           </main>
 
           <aside className="min-w-0 space-y-5">
             <ListenersPanel listeners={listeners} viewer={viewer} />
-            <QueuePanel upNext={room.up_next} total={room.queue_count} />
+            <QueuePanel upNext={room.up_next} total={room.queue_count} canControl={canControl} online={online} version={room.version} request={request} />
             {room.share_url && <SharePanel shareUrl={room.share_url} title={room.chat_title} />}
           </aside>
         </div>

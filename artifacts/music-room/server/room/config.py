@@ -21,6 +21,9 @@ class Settings:
     main_app_ready: bool = False
     premium_emojis: bool = True
     public_url: str = field(default_factory=default_public_url)
+    spotify_client_id: str = field(default_factory=lambda: os.getenv("SPOTIFY_CLIENT_ID", "").strip())
+    spotify_quota_mode: str = field(default_factory=lambda:
+                                   os.getenv("SPOTIFY_QUOTA_MODE", "unverified").strip())
     prefix: str = field(default_factory=lambda:
                         "/" + os.getenv("BASE_PATH", "/music-room/").strip("/"))
 
@@ -72,6 +75,19 @@ class Settings:
     def launch_url(self, room_id: str) -> str:
         self.validate_room_id(room_id)
         return self.public_player_url() + "?" + urlencode({"room": room_id})
+
+    def spotify_callback_url(self) -> str:
+        parsed = urlsplit(self.public_player_url())
+        return f"{parsed.scheme}://{parsed.netloc}/api/music-room/spotify/callback"
+
+    def spotify_setup_error(self) -> str | None:
+        if not re.fullmatch(r"[a-fA-F0-9]{32}", self.spotify_client_id):
+            return "The owner must configure SPOTIFY_CLIENT_ID from a Spotify developer app."
+        try:
+            self.spotify_callback_url()
+        except ValueError:
+            return "The owner must configure the public published Music Room URL first."
+        return None
 
 
 settings = Settings()

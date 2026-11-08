@@ -25,8 +25,18 @@ import type {
   MusicRoomBotUpdate,
   MusicRoomCommandAck,
   MusicRoomConfig,
+  MusicRoomIdentity,
   MusicRoomSearchInput,
-  MusicRoomSearchResults
+  MusicRoomSearchResults,
+  RoomSpotifyConnect,
+  RoomSpotifyImportInput,
+  RoomSpotifyJob,
+  RoomSpotifyJobInput,
+  RoomSpotifyPageInput,
+  RoomSpotifyPreview,
+  RoomSpotifyPreviewInput,
+  RoomSpotifyResolveInput,
+  RoomSpotifyStatus
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -219,6 +229,798 @@ export const useSearchMusicTracks = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSearchMusicTracksMutationOptions(options));
+    }
+
+export const getGetRoomSpotifyStatusUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/status`
+}
+
+/**
+ * @summary User-scoped Spotify connection and import status
+ */
+export const getRoomSpotifyStatus = async (musicRoomIdentity: MusicRoomIdentity, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyStatus>(getGetRoomSpotifyStatusUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomIdentity)
+  }
+);}
+
+
+
+
+
+export const getGetRoomSpotifyStatusMutationKey = () => ['getRoomSpotifyStatus'] as const;
+
+export const getGetRoomSpotifyStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyStatus>>, TError,GetRoomSpotifyStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyStatus>>, TError,GetRoomSpotifyStatusMutationVariables, TContext> => {
+
+const mutationKey = getGetRoomSpotifyStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getRoomSpotifyStatus>>, GetRoomSpotifyStatusMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getRoomSpotifyStatus(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetRoomSpotifyStatusMutationResult = NonNullable<Awaited<ReturnType<typeof getRoomSpotifyStatus>>>
+    export type GetRoomSpotifyStatusMutationBody = BodyType<MusicRoomIdentity>
+    export type GetRoomSpotifyStatusMutationError = ErrorType<unknown>
+    export type GetRoomSpotifyStatusMutationVariables = {data: BodyType<MusicRoomIdentity>}
+
+    /**
+ * @summary User-scoped Spotify connection and import status
+ */
+export const useGetRoomSpotifyStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyStatus>>, TError,GetRoomSpotifyStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getRoomSpotifyStatus>>,
+        TError,
+        GetRoomSpotifyStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetRoomSpotifyStatusMutationOptions(options));
+    }
+
+export const getConnectRoomSpotifyUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/connect`
+}
+
+/**
+ * @summary Begin a short-lived user and room bound PKCE authorization
+ */
+export const connectRoomSpotify = async (musicRoomIdentity: MusicRoomIdentity, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyConnect> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyConnect>(getConnectRoomSpotifyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomIdentity)
+  }
+);}
+
+
+
+
+
+export const getConnectRoomSpotifyMutationKey = () => ['connectRoomSpotify'] as const;
+
+export const getConnectRoomSpotifyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRoomSpotify>>, TError,ConnectRoomSpotifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRoomSpotify>>, TError,ConnectRoomSpotifyMutationVariables, TContext> => {
+
+const mutationKey = getConnectRoomSpotifyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRoomSpotify>>, ConnectRoomSpotifyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectRoomSpotify(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRoomSpotifyMutationResult = NonNullable<Awaited<ReturnType<typeof connectRoomSpotify>>>
+    export type ConnectRoomSpotifyMutationBody = BodyType<MusicRoomIdentity>
+    export type ConnectRoomSpotifyMutationError = ErrorType<void>
+    export type ConnectRoomSpotifyMutationVariables = {data: BodyType<MusicRoomIdentity>}
+
+    /**
+ * @summary Begin a short-lived user and room bound PKCE authorization
+ */
+export const useConnectRoomSpotify = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRoomSpotify>>, TError,ConnectRoomSpotifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof connectRoomSpotify>>,
+        TError,
+        ConnectRoomSpotifyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRoomSpotifyMutationOptions(options));
+    }
+
+export const getDisconnectRoomSpotifyUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/disconnect`
+}
+
+/**
+ * @summary Forget this member's tokens, previews and jobs for this room
+ */
+export const disconnectRoomSpotify = async (musicRoomIdentity: MusicRoomIdentity, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyStatus> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyStatus>(getDisconnectRoomSpotifyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(musicRoomIdentity)
+  }
+);}
+
+
+
+
+
+export const getDisconnectRoomSpotifyMutationKey = () => ['disconnectRoomSpotify'] as const;
+
+export const getDisconnectRoomSpotifyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectRoomSpotify>>, TError,DisconnectRoomSpotifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectRoomSpotify>>, TError,DisconnectRoomSpotifyMutationVariables, TContext> => {
+
+const mutationKey = getDisconnectRoomSpotifyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectRoomSpotify>>, DisconnectRoomSpotifyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  disconnectRoomSpotify(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectRoomSpotifyMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectRoomSpotify>>>
+    export type DisconnectRoomSpotifyMutationBody = BodyType<MusicRoomIdentity>
+    export type DisconnectRoomSpotifyMutationError = ErrorType<unknown>
+    export type DisconnectRoomSpotifyMutationVariables = {data: BodyType<MusicRoomIdentity>}
+
+    /**
+ * @summary Forget this member's tokens, previews and jobs for this room
+ */
+export const useDisconnectRoomSpotify = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectRoomSpotify>>, TError,DisconnectRoomSpotifyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectRoomSpotify>>,
+        TError,
+        DisconnectRoomSpotifyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDisconnectRoomSpotifyMutationOptions(options));
+    }
+
+export const getPreviewRoomSpotifyPlaylistUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/preview`
+}
+
+/**
+ * @summary Privately read an authorized playlist page after transfer consent
+ */
+export const previewRoomSpotifyPlaylist = async (roomSpotifyPreviewInput: RoomSpotifyPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyPreview>(getPreviewRoomSpotifyPlaylistUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewRoomSpotifyPlaylistMutationKey = () => ['previewRoomSpotifyPlaylist'] as const;
+
+export const getPreviewRoomSpotifyPlaylistMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>, TError,PreviewRoomSpotifyPlaylistMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>, TError,PreviewRoomSpotifyPlaylistMutationVariables, TContext> => {
+
+const mutationKey = getPreviewRoomSpotifyPlaylistMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>, PreviewRoomSpotifyPlaylistMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewRoomSpotifyPlaylist(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewRoomSpotifyPlaylistMutationResult = NonNullable<Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>>
+    export type PreviewRoomSpotifyPlaylistMutationBody = BodyType<RoomSpotifyPreviewInput>
+    export type PreviewRoomSpotifyPlaylistMutationError = ErrorType<void>
+    export type PreviewRoomSpotifyPlaylistMutationVariables = {data: BodyType<RoomSpotifyPreviewInput>}
+
+    /**
+ * @summary Privately read an authorized playlist page after transfer consent
+ */
+export const usePreviewRoomSpotifyPlaylist = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>, TError,PreviewRoomSpotifyPlaylistMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewRoomSpotifyPlaylist>>,
+        TError,
+        PreviewRoomSpotifyPlaylistMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewRoomSpotifyPlaylistMutationOptions(options));
+    }
+
+export const getGetRoomSpotifyPageUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/page`
+}
+
+/**
+ * @summary Read another fixed-size page without following arbitrary URLs
+ */
+export const getRoomSpotifyPage = async (roomSpotifyPageInput: RoomSpotifyPageInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyPreview>(getGetRoomSpotifyPageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyPageInput)
+  }
+);}
+
+
+
+
+
+export const getGetRoomSpotifyPageMutationKey = () => ['getRoomSpotifyPage'] as const;
+
+export const getGetRoomSpotifyPageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyPage>>, TError,GetRoomSpotifyPageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyPage>>, TError,GetRoomSpotifyPageMutationVariables, TContext> => {
+
+const mutationKey = getGetRoomSpotifyPageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getRoomSpotifyPage>>, GetRoomSpotifyPageMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getRoomSpotifyPage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetRoomSpotifyPageMutationResult = NonNullable<Awaited<ReturnType<typeof getRoomSpotifyPage>>>
+    export type GetRoomSpotifyPageMutationBody = BodyType<RoomSpotifyPageInput>
+    export type GetRoomSpotifyPageMutationError = ErrorType<unknown>
+    export type GetRoomSpotifyPageMutationVariables = {data: BodyType<RoomSpotifyPageInput>}
+
+    /**
+ * @summary Read another fixed-size page without following arbitrary URLs
+ */
+export const useGetRoomSpotifyPage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyPage>>, TError,GetRoomSpotifyPageMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getRoomSpotifyPage>>,
+        TError,
+        GetRoomSpotifyPageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetRoomSpotifyPageMutationOptions(options));
+    }
+
+export const getResolveRoomSpotifyTracksUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/resolve`
+}
+
+/**
+ * @summary Resolve up to fifty selected items independently on YouTube
+ */
+export const resolveRoomSpotifyTracks = async (roomSpotifyResolveInput: RoomSpotifyResolveInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyJob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyJob>(getResolveRoomSpotifyTracksUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyResolveInput)
+  }
+);}
+
+
+
+
+
+export const getResolveRoomSpotifyTracksMutationKey = () => ['resolveRoomSpotifyTracks'] as const;
+
+export const getResolveRoomSpotifyTracksMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>, TError,ResolveRoomSpotifyTracksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>, TError,ResolveRoomSpotifyTracksMutationVariables, TContext> => {
+
+const mutationKey = getResolveRoomSpotifyTracksMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>, ResolveRoomSpotifyTracksMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resolveRoomSpotifyTracks(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveRoomSpotifyTracksMutationResult = NonNullable<Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>>
+    export type ResolveRoomSpotifyTracksMutationBody = BodyType<RoomSpotifyResolveInput>
+    export type ResolveRoomSpotifyTracksMutationError = ErrorType<unknown>
+    export type ResolveRoomSpotifyTracksMutationVariables = {data: BodyType<RoomSpotifyResolveInput>}
+
+    /**
+ * @summary Resolve up to fifty selected items independently on YouTube
+ */
+export const useResolveRoomSpotifyTracks = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>, TError,ResolveRoomSpotifyTracksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveRoomSpotifyTracks>>,
+        TError,
+        ResolveRoomSpotifyTracksMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResolveRoomSpotifyTracksMutationOptions(options));
+    }
+
+export const getGetRoomSpotifyJobUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/job`
+}
+
+/**
+ * @summary Poll only the authenticated member's own job
+ */
+export const getRoomSpotifyJob = async (roomSpotifyJobInput: RoomSpotifyJobInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyJob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyJob>(getGetRoomSpotifyJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyJobInput)
+  }
+);}
+
+
+
+
+
+export const getGetRoomSpotifyJobMutationKey = () => ['getRoomSpotifyJob'] as const;
+
+export const getGetRoomSpotifyJobMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyJob>>, TError,GetRoomSpotifyJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyJob>>, TError,GetRoomSpotifyJobMutationVariables, TContext> => {
+
+const mutationKey = getGetRoomSpotifyJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof getRoomSpotifyJob>>, GetRoomSpotifyJobMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  getRoomSpotifyJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GetRoomSpotifyJobMutationResult = NonNullable<Awaited<ReturnType<typeof getRoomSpotifyJob>>>
+    export type GetRoomSpotifyJobMutationBody = BodyType<RoomSpotifyJobInput>
+    export type GetRoomSpotifyJobMutationError = ErrorType<unknown>
+    export type GetRoomSpotifyJobMutationVariables = {data: BodyType<RoomSpotifyJobInput>}
+
+    /**
+ * @summary Poll only the authenticated member's own job
+ */
+export const useGetRoomSpotifyJob = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof getRoomSpotifyJob>>, TError,GetRoomSpotifyJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof getRoomSpotifyJob>>,
+        TError,
+        GetRoomSpotifyJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getGetRoomSpotifyJobMutationOptions(options));
+    }
+
+export const getCancelRoomSpotifyJobUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/cancel`
+}
+
+/**
+ * @summary Cancel remaining work without removing already queued songs
+ */
+export const cancelRoomSpotifyJob = async (roomSpotifyJobInput: RoomSpotifyJobInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyJob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyJob>(getCancelRoomSpotifyJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyJobInput)
+  }
+);}
+
+
+
+
+
+export const getCancelRoomSpotifyJobMutationKey = () => ['cancelRoomSpotifyJob'] as const;
+
+export const getCancelRoomSpotifyJobMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelRoomSpotifyJob>>, TError,CancelRoomSpotifyJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelRoomSpotifyJob>>, TError,CancelRoomSpotifyJobMutationVariables, TContext> => {
+
+const mutationKey = getCancelRoomSpotifyJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelRoomSpotifyJob>>, CancelRoomSpotifyJobMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  cancelRoomSpotifyJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelRoomSpotifyJobMutationResult = NonNullable<Awaited<ReturnType<typeof cancelRoomSpotifyJob>>>
+    export type CancelRoomSpotifyJobMutationBody = BodyType<RoomSpotifyJobInput>
+    export type CancelRoomSpotifyJobMutationError = ErrorType<unknown>
+    export type CancelRoomSpotifyJobMutationVariables = {data: BodyType<RoomSpotifyJobInput>}
+
+    /**
+ * @summary Cancel remaining work without removing already queued songs
+ */
+export const useCancelRoomSpotifyJob = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelRoomSpotifyJob>>, TError,CancelRoomSpotifyJobMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelRoomSpotifyJob>>,
+        TError,
+        CancelRoomSpotifyJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCancelRoomSpotifyJobMutationOptions(options));
+    }
+
+export const getImportRoomSpotifyTracksUrl = () => {
+
+
+
+
+  return `/api/music-room/spotify/import`
+}
+
+/**
+ * @summary Confirm reviewed recordings for retry-safe rate-limited queue additions
+ */
+export const importRoomSpotifyTracks = async (roomSpotifyImportInput: RoomSpotifyImportInput, options?: Parameters<typeof customFetch>[1]): Promise<RoomSpotifyJob> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<RoomSpotifyJob>(getImportRoomSpotifyTracksUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(roomSpotifyImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportRoomSpotifyTracksMutationKey = () => ['importRoomSpotifyTracks'] as const;
+
+export const getImportRoomSpotifyTracksMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRoomSpotifyTracks>>, TError,ImportRoomSpotifyTracksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importRoomSpotifyTracks>>, TError,ImportRoomSpotifyTracksMutationVariables, TContext> => {
+
+const mutationKey = getImportRoomSpotifyTracksMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importRoomSpotifyTracks>>, ImportRoomSpotifyTracksMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importRoomSpotifyTracks(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportRoomSpotifyTracksMutationResult = NonNullable<Awaited<ReturnType<typeof importRoomSpotifyTracks>>>
+    export type ImportRoomSpotifyTracksMutationBody = BodyType<RoomSpotifyImportInput>
+    export type ImportRoomSpotifyTracksMutationError = ErrorType<unknown>
+    export type ImportRoomSpotifyTracksMutationVariables = {data: BodyType<RoomSpotifyImportInput>}
+
+    /**
+ * @summary Confirm reviewed recordings for retry-safe rate-limited queue additions
+ */
+export const useImportRoomSpotifyTracks = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importRoomSpotifyTracks>>, TError,ImportRoomSpotifyTracksMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof importRoomSpotifyTracks>>,
+        TError,
+        ImportRoomSpotifyTracksMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportRoomSpotifyTracksMutationOptions(options));
     }
 
 export const getForwardMusicRoomBotCommandUrl = () => {

@@ -174,15 +174,17 @@ class WebBehavior(RoomCase):
         with self.client.websocket_connect(settings.websocket_path) as connection:
             state = self.join(connection, room)
             version = state["version"]
+            playback_id = state["playback_id"]
+            entry_id = state["track"]["entry_id"]
             connection.send_json({"type": "embed_error", "version": version, "code": 153})
             connection.send_json({"type": "ended"})
             connection.send_json({"type": "ping", "t0": 2})
             self.assertEqual(connection.receive_json()["type"], "pong")
             self.assertEqual(room.current().id, "aaaaaaaaaaa")
-            connection.send_json({"type": "embed_error", "version": version, "code": 150})
+            connection.send_json({"type": "embed_error", "playback_id": playback_id, "entry_id": entry_id, "code": 150})
             self.assertEqual(connection.receive_json()["track"]["id"], "bbbbbbbbbbb")
             self.assertEqual(connection.receive_json()["type"], "toast")
-            connection.send_json({"type": "ended", "version": version})
+            connection.send_json({"type": "ended", "playback_id": playback_id, "entry_id": entry_id})
             connection.send_json({"type": "ping", "t0": 3})
             self.assertEqual(connection.receive_json()["type"], "pong")
             self.assertEqual(room.current().id, "bbbbbbbbbbb")

@@ -14,4 +14,13 @@ export interface MusicRoomTrack {
   thumbnail: string | null;
   /** @nullable */
   added_by: string | null;
+  /**
+     * Unique queue occurrence; null for an unqueued search candidate
+     * @nullable
+     */
+  entry_id?: string | null;
+  /** @nullable */
+  source_url?: string | null;
+  /** @nullable */
+  source_name?: string | null;
 }

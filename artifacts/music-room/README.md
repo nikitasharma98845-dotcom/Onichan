@@ -59,6 +59,138 @@ The visible official YouTube player uses server timestamps, clock-offset pings
 and drift correction. Each listener enables sound on their own device.
 YouTube availability and embedding restrictions vary by video and region.
 
+## Player and queue controls
+
+- Host/admin: previous/restart, play/pause/resume, next, seek, shuffle, and
+  repeat off / queue / one. Previous restarts after **more than three seconds**;
+  otherwise it revisits retained history. At the first song it restarts;
+  from an idle finished set it returns to the last song.
+- Previous/next preserve a paused room. **Play now** on an upcoming entry
+  explicitly starts that recording. Repeat-one applies to natural completion,
+  not manual next. Unavailable recordings are removed instead of looping.
+- The full upcoming queue is visible. Hosts/admins can play an entry now,
+  move it next, reorder it, remove it, or confirm clearing upcoming songs.
+  Clearing never stops/restarts the current song.
+- Up to 50 entries are retained, including history, current and upcoming.
+  New requests reclaim the oldest played history when necessary. Repeat-all
+  cycles the retained set; it cannot recover history already reclaimed.
+  Shuffle affects upcoming order, never the current song; turning it off
+  restores the pre-shuffle order of remaining entries.
+- Duplicate videos have distinct queue-entry identities. Playback attempts
+  have separate identities, so stale end/error events cannot advance a later
+  occurrence or a repeated song.
+- Volume and mute are local. The last nonzero volume is restored when unmuting,
+  including after reload. Each device still needs its own audio gesture.
+  Some iOS webviews use hardware volume instead of software player volume.
+- Keyboard (outside inputs/buttons/dialogs): Space/K play/pause, P previous,
+  N next, arrows seek 10 seconds, S shuffle, R repeat, M local mute.
+- Search results show **Sending**, **Queued**, or **Retry** using server
+  confirmations. A lost connection/confirmation can retry the same request
+  without adding twice. Clearing/replacing a search ignores late responses.
+- The official visible YouTube player reports autoplay blocking, buffering,
+  unavailable videos and loader/device failures. **Start audio** and
+  **Retry player** act on this device only. The embedded provider still
+  controls ads, regional availability and background playback restrictions;
+  no offline/background guarantees, downloads, equalizer or crossfade are
+  provided.
+
+## Spotify playlist metadata transfers
+
+**Bring a playlist** imports selected personal playlist **metadata**, then
+finds independent YouTube recordings. It never streams, downloads or
+rebroadcasts Spotify audio and does not read Liked Songs or saved albums.
+
+1. Connect **your own** Spotify account for this Telegram user and room.
+2. Give explicit permission to read the selected playlist's metadata.
+3. Paste a standard `https://open.spotify.com/playlist/<id>` link (or
+   `spotify:playlist:<id>`). Redirecting short links and arbitrary URLs are
+   deliberately rejected.
+4. Privately preview songs and load additional 50-item pages. Null, removed,
+   local, restricted and episode items show explicit unsupported reasons.
+   Playlist changes require a fresh preview rather than merging inconsistent
+   pages. The preview safety limit is 10,000 items, with an explicit error
+   instead of silent truncation.
+5. Select up to 50 songs per transfer batch. Background matching shares the
+   existing ten-searches/member/minute limit. Suggested recordings are
+   conservative suggestions, **not a guarantee of identical audio**. Uncertain
+   matches need an explicit recording choice; missing matches are not queued.
+6. Review the actual YouTube title/duration/link for each choice, then confirm
+   **Share selected song information in this room**. Only those choices enter
+   the shared queue. Spotify attribution links remain on imported entries.
+7. Progress reports matching, waiting, queued entries and partial failures.
+   Additions share the existing three-additions/member/minute and 50-entry
+   capacity limits. Stop cancels remaining work; committed songs remain.
+   Retry the same job after a failure/cancellation to avoid duplicate additions.
+
+### Owner setup (external prerequisite)
+
+There is no preconnected Spotify integration in this workspace. Configure an
+official [Spotify developer app](https://developer.spotify.com/dashboard).
+Use the **verified published public origin**, not a private Replit preview.
+Add this exact callback route to the app's redirect allowlist:
+
+```
+https://<your-verified-published-domain>/api/music-room/spotify/callback
+```
+
+The signed-in panel shows the exact address derived from
+`MUSIC_ROOM_PUBLIC_URL`. Set nonsecret **`SPOTIFY_CLIENT_ID`** in the project
+environment settings. Authorization Code with PKCE is used; **no Spotify
+client secret or creator-wide access token is required**. Optionally set
+`SPOTIFY_QUOTA_MODE=development` or `extended` only after checking the actual
+app's quota/access in Spotify. The default is honestly `unverified`.
+Publish the new routes before using their public callback.
+
+As checked against Spotify's official docs on 2026-11-08:
+
+- New Development Mode apps normally allow **five authorized users** and
+  require the **app owner's active Premium** subscription. Existing access
+  may be grandfathered; Extended Quota apps have different access.
+- Authorize members through the app's Spotify User Management settings.
+  Do not infer wider access from successful authorization of the owner.
+- Playlist items are restricted to playlists the connected user **owns or
+  collaborates on**. Following someone else's public playlist is not enough
+  in the current Development Mode API.
+- Wider availability requires Spotify approval, not code that bypasses quotas.
+- Metadata uses the current `/playlists/{id}/items` endpoint and `item` fields;
+  older `track` responses remain readable for compatible quota modes.
+- [Developer Policy III.9](https://developer.spotify.com/policy) permits personal
+  playlist-data transfer. No Spotify content is sent to AI models.
+
+OAuth state, PKCE verifier, one-use external-browser launch and HttpOnly
+SameSite cookie protect the connection. The callback consumes its code/state,
+strips them before the result page, and rechecks Telegram group membership.
+Access tokens stay server-side in bounded memory and expire within one hour.
+No refresh token is retained. Tokens and signed Telegram identity are never
+placed in player URLs, logs or browser storage. Disconnect forgets this
+member/room's tokens, previews and jobs; it does not remove songs already
+shared. Previews expire after 30 minutes, jobs within one hour, and restarts
+forget all authorization. Spotify authorization never grants host/admin powers.
+
+Missing setup, account/ownership denial, expired authorization, provider 429,
+changed playlists and queue-full conditions are explicit. The app remains a
+working YouTube music room without Spotify configuration.
+
+### WebSocket request contract
+
+After the signed `join`, the first state includes the verified `viewer`.
+Until that snapshot arrives (and during reconnect), remote actions are disabled.
+`state` includes `playback_id`, `has_previous`, `shuffle`, `repeat` and every
+pending queue entry. Each queued `Track` has its own `entry_id`.
+
+`add`, `control` and `queue` requests include a unique `request_id`. Responses
+are `{type:"ack", request_id, ok, message, entry_id?}`; a socket write is not
+acceptance. Successful receipts are retained per room/member (bounded to 256),
+and concurrent retries share the same pending operation. Reuse the same ID
+and payload on uncertain retry. Definitive failures are retryable, not cached
+as successful. Playback controls include the current `playback_id`;
+queue edits include the current `version` and entry identity. `clear`
+additionally requires `confirm:true`. `ended` / `embed_error` include the
+captured `playback_id` and `entry_id`, not a new identity taken from later state.
+Add/matching work does not hold up the socket's ping or playback-control loop.
+Every relevant action checks membership again; controls/queue edits also
+check current host/admin rights.
+
 ## Configuration
 
 - `BOT_TOKEN`: the existing bot token, already used by Onichan.
@@ -109,3 +241,20 @@ parsing and the root entry's preservation of signed data. Isolated canvas
 control fixtures are copies of the actual frontend component with local props,
 not authenticated sessions or a production login bypass.
 They never poll or modify a real Telegram group.
+
+Additional regression tests exercise repeat/history/shuffle, duplicate-entry
+identity, stale playback events, full-queue editing, correlated WebSocket
+receipts and search concurrency. Spotify tests use **synthetic provider
+responses**, not a real account: OAuth/PKCE/state/cookies, token isolation and
+expiry, strict URLs, pagination, unsupported items, consent, private-session
+ownership, uncertain matching, rate limits, cancellation and retry-safe partial
+imports are covered. A mocked provider pass does not prove real Spotify app
+approval, native Telegram audio/background behavior, or real regional playback.
+
+The isolated full-control browser fixture copies real source files with
+`node artifacts/music-room/scripts/sync-player-fixture.mjs`. Its synthetic
+provider hooks and fake YouTube SDK live only in the separate mockup sandbox;
+they are never imported by the Music Room app. It covers mobile/desktop UI,
+late search responses, rejected/confirmed additions, queue confirmation,
+autoplay/error recovery and multi-poll partial import/retry states. Refresh
+these copies after changing a component before using the fixture again.

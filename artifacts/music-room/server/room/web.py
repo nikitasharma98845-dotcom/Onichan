@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import json
+import logging
 import re
 from contextlib import asynccontextmanager
 from dataclasses import asdict
@@ -18,12 +19,17 @@ from .config import COMMANDS, settings
 from .manager import Room, now_ms, rooms
 from .rate_limit import limits
 from .youtube import SearchError, VIDEO_ID, search_track, search_tracks
+from .spotify_imports import imports
+from .spotify_provider import SpotifyError
+from .spotify_routes import router as spotify_router
 
 DIST_DIR = Path(__file__).resolve().parents[2] / "dist" / "public"
 notify: Callable[[int, str], Awaitable] | None = None
 is_admin: Callable[[int, int], Awaitable[bool]] | None = None
 is_member: Callable[[int, int], Awaitable[bool]] | None = None
 sockets: dict[str, dict[int, set[WebSocket]]] = {}
+inflight: dict[tuple[str, int, str], tuple[str, asyncio.Task]] = {}
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -46,6 +52,13 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Music Room", lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
 app.include_router(bridge_router)
+app.include_router(spotify_router)
+
+
+@app.exception_handler(SpotifyError)
+async def spotify_error(_request, exc: SpotifyError):
+    headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+    return JSONResponse({"detail": str(exc)}, status_code=exc.status, headers=headers)
 
 
 @app.middleware("http")
@@ -173,6 +186,10 @@ async def push_listeners(room: Room):
 
 async def close_room(room: Room):
     rooms.close(room)
+    imports.cleanup()
+    for key, (_fingerprint, task) in list(inflight.items()):
+        if key[0] == room.room_id:
+            task.cancel()
     await broadcast(room.room_id, {"type": "closed"})
     connections = sockets.pop(room.room_id, {})
     room.listeners.clear()
@@ -186,22 +203,39 @@ async def toast(ws: WebSocket, text: str):
     await ws.send_json({"type": "toast", "text": text})
 
 
+async def require_member(room: Room, uid: int):
+    if rooms.rooms.get(room.room_id) is not room:
+        raise ValueError("This room has ended. Create another with /rsong.")
+    try:
+        member = bool(is_member and await is_member(room.chat_id, uid))
+    except Exception:
+        member = False
+    if not member:
+        raise ValueError("Group membership could not be confirmed. Reopen the room from your group.")
+    if rooms.rooms.get(room.room_id) is not room:
+        raise ValueError("This room has ended. Create another with /rsong.")
+
+
 async def handle_message(ws: WebSocket, room: Room, user: dict, msg: dict):
     uid, kind = user["id"], msg.get("type")
+    if kind != "ping":
+        await require_member(room, uid)
     if kind == "ping":
         await ws.send_json({"type": "pong", "t0": msg.get("t0"), "server_now": now_ms()})
     elif kind == "ended":
         cur = room.current()
-        version = msg.get("version")
-        if (cur and room.status == "playing" and type(version) is int
+        playback_id = msg.get("playback_id")
+        if (cur and room.status == "playing" and isinstance(playback_id, str)
+                and msg.get("entry_id") == cur.entry_id
                 and room.position() >= cur.duration_sec - 1
-                and rooms.skip(room, version)):
+                and rooms.skip(room, playback_id=playback_id, natural=True)):
             await push_state(room)
     elif kind == "embed_error":
-        cur, version = room.current(), msg.get("version")
+        cur, playback_id = room.current(), msg.get("playback_id")
         if (cur and msg.get("code") in (100, 101, 150)
-                and type(version) is int and await can_control(room, uid)
-                and rooms.skip(room, version)):
+                and isinstance(playback_id, str) and msg.get("entry_id") == cur.entry_id
+                and await can_control(room, uid)
+                and rooms.skip(room, playback_id=playback_id, unavailable=True)):
             await push_state(room)
             await toast(ws, "YouTube does not allow this track in the room. Skipped.")
     elif kind == "add":
@@ -221,18 +255,36 @@ async def handle_message(ws: WebSocket, room: Room, user: dict, msg: dict):
             raise ValueError(str(exc)) from None
         if not track:
             raise ValueError("No playable song found. Try another search.")
-        rooms.add(room, track)
+        await require_member(room, uid)
+        position = rooms.add(room, track)
+        entry_id = room.queue[room.index + position].entry_id
         await push_state(room)
+        return {"message": "Song confirmed in the queue.", "entry_id": entry_id}
     elif kind == "control":
         if not await can_control(room, uid):
             raise ValueError("Only the room host or a group admin can control playback.")
+        if rooms.rooms.get(room.room_id) is not room:
+            raise ValueError("This room has ended. Create another with /rsong.")
         action = msg.get("action")
+        if ("request_id" in msg and action in ("pause", "resume", "skip", "previous", "seek")
+                and msg.get("playback_id") != room.playback_id):
+            raise ValueError("Playback changed. Review the current song and try again.")
         if action == "pause":
+            if not room.current():
+                raise ValueError("There is no song to pause.")
             rooms.pause(room)
         elif action == "resume":
+            if not room.current():
+                raise ValueError("There is no song to resume.")
             rooms.resume(room)
         elif action == "skip":
             rooms.skip(room)
+        elif action == "previous":
+            rooms.previous(room)
+        elif action == "shuffle":
+            rooms.set_shuffle(room, msg.get("enabled"))
+        elif action == "repeat":
+            rooms.set_repeat(room, msg.get("mode"))
         elif action == "seek":
             sec = msg.get("sec")
             if isinstance(sec, bool) or not isinstance(sec, (int, float)):
@@ -241,8 +293,79 @@ async def handle_message(ws: WebSocket, room: Room, user: dict, msg: dict):
         else:
             raise ValueError("Unknown playback control.")
         await push_state(room)
+        return {"message": "Playback updated."}
+    elif kind == "queue":
+        if not await can_control(room, uid):
+            raise ValueError("Only the room host or a group admin can edit the queue.")
+        if rooms.rooms.get(room.room_id) is not room:
+            raise ValueError("This room has ended. Create another with /rsong.")
+        if type(msg.get("version")) is not int or msg["version"] != room.version:
+            raise ValueError("The queue changed. Review the latest order and try again.")
+        action = msg.get("action")
+        if action == "clear" and msg.get("confirm") is not True:
+            raise ValueError("Confirm before clearing upcoming songs. The current song will keep playing.")
+        rooms.edit_queue(room, action, msg.get("entry_id"), msg.get("position"))
+        await push_state(room)
+        return {"message": "Upcoming queue updated."}
     else:
         raise ValueError("Unknown room action.")
+
+
+async def dispatch_request(ws: WebSocket, room: Room, user: dict, msg: dict):
+    """Correlate requests; successful receipts and in-flight work survive reconnects."""
+    request_id = msg.get("request_id")
+    if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", request_id):
+        await toast(ws, "Invalid request reference. Please retry.")
+        return
+    key = (room.room_id, user["id"], request_id)
+    fingerprint = json.dumps({k: v for k, v in msg.items() if k != "request_id"},
+                             sort_keys=True, separators=(",", ":"))
+    response = {"type": "ack", "request_id": request_id, "ok": False, "message": ""}
+    try:
+        if msg.get("type") not in ("add", "control", "queue"):
+            raise ValueError("Unknown room request.")
+        await require_member(room, user["id"])
+        cached = room.receipts.get((user["id"], request_id))
+        if cached:
+            if cached[0] != fingerprint:
+                raise ValueError("This request reference was already used for a different action.")
+            await ws.send_json(cached[1])
+            return
+        existing = inflight.get(key)
+        if existing and existing[0] != fingerprint:
+            raise ValueError("A different action is already using this request reference.")
+        if existing is None:
+            if (len(inflight) >= 128 or
+                    sum(k[:2] == key[:2] for k in inflight) >= 4):
+                raise ValueError("Too many pending room requests. Wait for the current request.")
+
+            async def execute():
+                try:
+                    result = await handle_message(ws, room, user, msg) or {}
+                    ack = {**response, **result, "ok": True}
+                    room.receipts[(user["id"], request_id)] = (fingerprint, ack)
+                    while len(room.receipts) > 256:
+                        room.receipts.popitem(last=False)
+                    return ack
+                except ValueError as exc:
+                    return {**response, "message": str(exc)}
+                except asyncio.CancelledError:
+                    return {**response, "message": "The room closed before the request finished."}
+                except Exception:
+                    log.warning("Room request failed; no payload or authentication data logged.")
+                    return {**response, "message": "The room request failed. Please retry."}
+                finally:
+                    inflight.pop(key, None)
+
+            task = asyncio.create_task(execute())
+            inflight[key] = (fingerprint, task)
+        else:
+            task = existing[1]
+        await ws.send_json(await asyncio.shield(task))
+    except ValueError as exc:
+        await ws.send_json({**response, "message": str(exc)})
+    except (WebSocketDisconnect, RuntimeError, OSError):
+        pass
 
 
 async def read_message(ws: WebSocket, max_size: int = 2048) -> dict:
@@ -286,6 +409,7 @@ async def ws_endpoint(ws: WebSocket):
         "joined_at": previous["joined_at"] if previous else now_ms(),
     }
     try:
+        pending_replies: set[asyncio.Task] = set()
         await ws.send_json({
             **room.snapshot(),
             "viewer": {**user, "can_control": await can_control(room, uid)},
@@ -297,7 +421,16 @@ async def ws_endpoint(ws: WebSocket):
                 if not limits.allow("messages", uid, 80, window=10):
                     await ws.close(code=4408)
                     break
-                await handle_message(ws, room, user, msg)
+                if "request_id" in msg:
+                    if len(pending_replies) >= 8:
+                        await ws.send_json({"type": "ack", "request_id": msg.get("request_id"),
+                                            "ok": False, "message": "Wait for pending requests to finish."})
+                    else:
+                        task = asyncio.create_task(dispatch_request(ws, room, user, msg))
+                        pending_replies.add(task)
+                        task.add_done_callback(pending_replies.discard)
+                else:
+                    await handle_message(ws, room, user, msg)
             except ValueError as exc:
                 await toast(ws, str(exc))
     except (WebSocketDisconnect, RuntimeError, OSError):
@@ -314,11 +447,12 @@ async def ws_endpoint(ws: WebSocket):
 
 
 async def maintain_rooms_once():
+    imports.cleanup()
     for room in list(rooms.rooms.values()):
         cur = room.current()
         if (room.status == "playing" and cur
                 and room.position() > cur.duration_sec + 2):
-            rooms.skip(room)
+            rooms.skip(room, playback_id=room.playback_id, natural=True)
             await push_state(room)
         if not room.listeners and room.status != "playing":
             room.empty_since = room.empty_since or now_ms()

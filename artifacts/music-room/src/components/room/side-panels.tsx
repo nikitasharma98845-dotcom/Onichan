@@ -1,46 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Crown, ListMusic, Send, Users } from 'lucide-react';
-import type { MusicRoomTrack } from '@workspace/api-client-react';
-import { fmtTime, initials, seatColor, type Listener, type Viewer } from '@/lib/room';
+import { Check, Copy, Crown, Send, Users } from 'lucide-react';
+import { initials, seatColor, type Listener, type Viewer } from '@/lib/room';
 import { haptic, openTgLink } from '@/lib/telegram';
 
-export function QueuePanel({ upNext, total }: { upNext: MusicRoomTrack[]; total: number }) {
-  const hidden = Math.max(0, total - upNext.length);
-  return (
-    <section className="rounded-[1.5rem] border-2 border-foreground bg-card p-4 sm:p-5" data-testid="section-queue">
-      <div className="mb-3 flex items-center gap-2">
-        <ListMusic className="h-5 w-5 text-secondary" />
-        <h2 className="font-display text-2xl font-extrabold">Up next</h2>
-        <span className="ml-auto rounded-full bg-secondary px-2.5 py-0.5 font-mono text-xs text-secondary-foreground" data-testid="text-queue-count">{total}</span>
-      </div>
-      {upNext.length === 0 ? (
-        <div className="rounded-xl border-2 border-dashed border-foreground/25 p-5 text-center" data-testid="text-queue-empty">
-          <p className="font-display text-lg">Nothing lined up.</p>
-          <p className="mt-1 text-xs text-muted-foreground">Whoever requests next picks the mood.</p>
-        </div>
-      ) : (
-        <ol className="space-y-1">
-          {upNext.map((t, i) => (
-            <li key={`${t.id}-${i}`} className="rise flex items-center gap-3 rounded-xl p-1.5" style={{ animationDelay: `${i * 35}ms` }} data-testid={`row-queue-${i}`}>
-              <span className="w-5 text-right font-mono text-xs text-muted-foreground">{String(i + 1).padStart(2, '0')}</span>
-              <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md border border-foreground/20 bg-muted">
-                {t.thumbnail && <img src={t.thumbnail} alt="" className="h-full w-full object-cover" loading="lazy" />}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{t.title}</p>
-                <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  {t.duration_sec > 0 ? fmtTime(t.duration_sec) : 'live'}
-                  {t.added_by ? ` · from ${t.added_by}` : ''}
-                </p>
-              </div>
-            </li>
-          ))}
-          {hidden > 0 && <li className="pt-1 text-center font-mono text-xs text-muted-foreground">+ {hidden} more after these</li>}
-        </ol>
-      )}
-    </section>
-  );
-}
+export { QueuePanel } from '@/components/room/queue-panel';
 
 export function ListenersPanel({ listeners, viewer }: { listeners: Listener[]; viewer: Viewer | null }) {
   const sorted = [...listeners].sort((a, b) => Number(b.is_host) - Number(a.is_host) || a.joined_at - b.joined_at);

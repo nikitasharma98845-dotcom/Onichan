@@ -7,6 +7,7 @@ export type YTPlayer = {
   cueVideoById: (o: { videoId: string; startSeconds?: number }) => void;
   getCurrentTime: () => number;
   getPlayerState: () => number;
+  getVideoData: () => { video_id?: string };
   mute: () => void;
   unMute: () => void;
   setVolume: (v: number) => void;
@@ -25,6 +26,7 @@ type YTNamespace = {
         onReady?: () => void;
         onStateChange?: (e: { data: number }) => void;
         onError?: (e: { data: number }) => void;
+        onAutoplayBlocked?: () => void;
       };
     },
   ) => YTPlayer;
@@ -43,23 +45,32 @@ export function loadYouTubeApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (loading) return loading;
   loading = new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      loading = null;
-      reject(new Error('YouTube player took too long to load'));
-    }, 15000);
-    const prev = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      prev?.();
-      clearTimeout(timeout);
-      if (window.YT) resolve(window.YT);
-    };
     const s = document.createElement('script');
+    const prev = window.onYouTubeIframeAPIReady;
+    const cleanup = () => {
+      clearTimeout(timeout);
+      if (window.onYouTubeIframeAPIReady === onReady) window.onYouTubeIframeAPIReady = prev;
+    };
+    const fail = (message: string) => {
+      cleanup();
+      s.remove();
+      loading = null;
+      reject(new Error(message));
+    };
+    const timeout = setTimeout(() => {
+      fail('YouTube player took too long to load');
+    }, 15000);
+    const onReady = () => {
+      cleanup();
+      try { prev?.(); } catch { /* another embed must not break this player */ }
+      if (window.YT?.Player) resolve(window.YT);
+      else fail('YouTube player could not initialize');
+    };
+    window.onYouTubeIframeAPIReady = onReady;
     s.src = 'https://www.youtube.com/iframe_api';
     s.async = true;
     s.onerror = () => {
-      clearTimeout(timeout);
-      loading = null;
-      reject(new Error('YouTube player failed to load'));
+      fail('YouTube player failed to load');
     };
     document.head.appendChild(s);
   });

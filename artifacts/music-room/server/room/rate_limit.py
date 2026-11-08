@@ -1,6 +1,7 @@
 """Shared per-user limits for commands, REST search and WebSocket additions."""
 
 import time
+import math
 from collections import defaultdict, deque
 
 
@@ -22,6 +23,14 @@ class RateLimiter:
             return False
         times.append(now)
         return True
+
+    def retry_after(self, scope: str, user_id: int, limit: int, window: float = 60) -> int:
+        times = self.events.get((scope, user_id))
+        now = time.monotonic()
+        if not times:
+            return 0
+        active = [t for t in times if now - t < window]
+        return max(1, math.ceil(window - (now - active[0]))) if len(active) >= limit else 0
 
 
 limits = RateLimiter()

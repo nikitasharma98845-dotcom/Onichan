@@ -1,7 +1,11 @@
 import math
+import random
 import secrets
 import time
-from dataclasses import dataclass, field, asdict
+from collections import OrderedDict
+from dataclasses import dataclass, field, asdict, replace
+
+QUEUE_LIMIT = 50
 
 
 def now_ms() -> int:
@@ -15,6 +19,9 @@ class Track:
     duration_sec: int
     thumbnail: str | None = None
     added_by: str | None = None
+    entry_id: str | None = None
+    source_url: str | None = None
+    source_name: str | None = None
 
 
 @dataclass
@@ -32,6 +39,12 @@ class Room:
     empty_since: int | None = None   # kab se koi listener nahi
     chat_title: str = "Group Music Room"
     share_url: str = ""
+    playback_id: str = ""
+    shuffle: bool = False
+    repeat: str = "off"
+    unshuffled: list[str] = field(default_factory=list)
+    # Successful request receipts survive a socket reconnect, not a room restart.
+    receipts: OrderedDict = field(default_factory=OrderedDict, repr=False)
 
     def current(self) -> Track | None:
         return self.queue[self.index] if 0 <= self.index < len(self.queue) else None
@@ -50,12 +63,17 @@ class Room:
             "host_id": self.host_id,
             "share_url": self.share_url,
             "version": self.version,
+            "playback_id": self.playback_id,
+            "shuffle": self.shuffle,
+            "repeat": self.repeat,
+            "has_previous": bool(self.index > 0 or (
+                self.repeat == "all" and len(self.queue) > 1)),
             "status": self.status,
             "track": asdict(cur) if cur else None,
             "started_at": self.started_at,
             "position": round(self.position(), 2),
             "server_now": now_ms(),
-            "up_next": [asdict(t) for t in self.queue[self.index + 1:self.index + 11]],
+            "up_next": [asdict(t) for t in self.queue[self.index + 1:]],
             "queue_count": max(0, len(self.queue) - self.index - 1),
         }
 
@@ -83,23 +101,37 @@ class RoomManager:
     def add(self, room: Room, track: Track) -> int:
         if self.rooms.get(room.room_id) is not room:
             raise ValueError("This room has ended. Create another with /rsong.")
-        if len(room.queue) - room.index >= 50:
+        if len(room.queue) - room.index >= QUEUE_LIMIT:
             raise ValueError("The queue is full (50 tracks). Wait for a song to finish.")
-        # Played history is not needed in the in-memory room.
-        if room.index:
-            room.queue = room.queue[room.index:]
-            room.index = 0
-        room.queue.append(track)
+        # Retain bounded history until its space is needed by a new request.
+        # Total retained entries (history + current + pending) never exceeds 50.
+        trim = max(0, len(room.queue) - QUEUE_LIMIT + 1)
+        if trim:
+            room.queue = room.queue[trim:]
+            room.index -= trim
+        queued = replace(track, entry_id="q" + secrets.token_urlsafe(12))
+        room.queue.append(queued)
+        room.unshuffled.append(queued.entry_id)
+        if room.shuffle and room.status != "idle":
+            entry = room.queue.pop()
+            room.queue.insert(random.SystemRandom().randint(room.index + 1, len(room.queue)), entry)
         if room.status == "idle":
             room.index = len(room.queue) - 1
-            self._start(room, 0)
+            self._start(room, 0, new_playback=True)
         else:
             room.version += 1
-        return len(room.queue) - room.index - 1   # queue mein position (0 = abhi chal raha)
+        room.unshuffled = [eid for eid in room.unshuffled
+                           if any(t.entry_id == eid for t in room.queue)]
+        # The input is not made into a shared mutable queue entry.
+        return next(i for i, t in enumerate(room.queue) if t is queued) - room.index
 
-    def _start(self, room: Room, pos: float):
-        room.status = "playing"
+    def _start(self, room: Room, pos: float, *, new_playback: bool = False,
+               paused: bool = False):
+        room.status = "paused" if paused else "playing"
+        room.paused_pos = pos
         room.started_at = now_ms() - int(pos * 1000)
+        if new_playback:
+            room.playback_id = secrets.token_urlsafe(16)
         room.version += 1
 
     def pause(self, room: Room):
@@ -119,29 +151,113 @@ class RoomManager:
         sec = min(max(0.0, sec), float(cur.duration_sec))
         if room.status == "paused":
             room.paused_pos = sec
+            room.playback_id = secrets.token_urlsafe(16)
             room.version += 1
         elif room.status == "playing":
-            self._start(room, sec)
+            self._start(room, sec, new_playback=True)
 
-    def skip(self, room: Room, expected_version: int | None = None) -> bool:
-        """expected_version diya ho aur match na kare to kuch mat karo (duplicate 'ended')."""
+    def skip(self, room: Room, expected_version: int | None = None, *,
+             playback_id: str | None = None, natural: bool = False,
+             unavailable: bool = False) -> bool:
         if expected_version is not None and expected_version != room.version:
+            return False
+        if playback_id is not None and playback_id != room.playback_id:
             return False
         if not room.current():
             return False
-        if room.index + 1 < len(room.queue):
+        paused = room.status == "paused"
+        if natural and room.repeat == "one" and not unavailable:
+            self._start(room, 0, new_playback=True)
+            return True
+        if unavailable:
+            # A blocked entry must not create an endless repeat-one/all loop.
+            room.queue.pop(room.index)
+            if room.current():
+                self._start(room, 0, new_playback=True, paused=paused)
+                return True
+        elif room.index + 1 < len(room.queue):
             room.index += 1
-            self._start(room, 0)
+            self._start(room, 0, new_playback=True, paused=paused)
+            return True
+        if room.repeat == "all" and room.queue:
+            room.index = 0
+            if room.shuffle:
+                random.SystemRandom().shuffle(room.queue)
+            self._start(room, 0, new_playback=True, paused=paused)
         else:
             room.index = len(room.queue)
             room.status = "idle"
             room.paused_pos = 0
+            room.playback_id = secrets.token_urlsafe(16)
             room.version += 1
         return True
 
+    def previous(self, room: Room):
+        if room.current() and room.position() > 3:
+            self.seek(room, 0)
+            return
+        paused = room.status == "paused"
+        if room.index > 0:
+            room.index -= 1
+        elif room.repeat == "all" and len(room.queue) > 1:
+            room.index = len(room.queue) - 1
+        elif not room.current():
+            raise ValueError("There is no earlier song in this room.")
+        self._start(room, 0, new_playback=True, paused=paused)
+
+    def set_repeat(self, room: Room, mode: str):
+        if mode not in ("off", "one", "all"):
+            raise ValueError("Choose repeat off, one or all.")
+        room.repeat = mode
+        room.version += 1
+
+    def set_shuffle(self, room: Room, enabled: bool):
+        if type(enabled) is not bool:
+            raise ValueError("Choose shuffle on or off.")
+        if enabled == room.shuffle:
+            return
+        pending = room.queue[room.index + 1:]
+        if enabled:
+            room.unshuffled = [t.entry_id for t in room.queue]
+            random.SystemRandom().shuffle(pending)
+        else:
+            rank = {eid: i for i, eid in enumerate(room.unshuffled)}
+            pending.sort(key=lambda t: rank.get(t.entry_id, QUEUE_LIMIT))
+        room.queue[room.index + 1:] = pending
+        room.shuffle = enabled
+        room.version += 1
+
+    def edit_queue(self, room: Room, action: str, entry_id: str | None = None,
+                   position: int | None = None):
+        if action == "clear":
+            del room.queue[room.index + 1:]
+            room.version += 1
+            return
+        idx = next((i for i in range(room.index + 1, len(room.queue))
+                    if room.queue[i].entry_id == entry_id), None)
+        if idx is None:
+            raise ValueError("That queued song has changed. Refresh and try again.")
+        if action == "remove":
+            room.queue.pop(idx)
+        elif action in ("next", "play", "move"):
+            target = 0 if action != "move" else position
+            if type(target) is not int or not 0 <= target < len(room.queue) - room.index - 1:
+                raise ValueError("Choose a valid queue position.")
+            item = room.queue.pop(idx)
+            room.queue.insert(room.index + 1 + target, item)
+            if action == "play":
+                self.skip(room)
+                self.resume(room)
+                return
+        else:
+            raise ValueError("Unknown queue action.")
+        room.version += 1
+
     def close(self, room: Room):
-        self.rooms.pop(room.room_id, None)
-        self.by_chat.pop(room.chat_id, None)
+        if self.rooms.get(room.room_id) is room:
+            self.rooms.pop(room.room_id, None)
+        if self.by_chat.get(room.chat_id) == room.room_id:
+            self.by_chat.pop(room.chat_id, None)
 
 
 rooms = RoomManager()
