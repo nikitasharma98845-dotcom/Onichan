@@ -4905,6 +4905,9 @@ async def cmd_conv(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from modules import price_converter as pc
 
     args = list(context.args or [])
+    chat_type = update.effective_chat.type if update.effective_chat else "unknown"
+    requested_symbol = args[0].strip()[:32] if args else "(help)"
+    print(f"[/conv] received chat_type={chat_type} symbol={requested_symbol!r}", flush=True)
     if not args:
         await update.message.reply_text(
             "💱 <b>Price Converter</b>\n\n"
@@ -4973,8 +4976,9 @@ async def cmd_conv(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not data:
         try:
             await loading.edit_text(
-                f"❌ Couldn't find <b>{html.escape(symbol.upper())}</b>.\n"
-                "Try a ticker like <code>BTC</code>, <code>TON</code>, <code>AAPL</code>, <code>TSLA</code>.",
+                f"❌ No quote is available for <b>{html.escape(symbol.upper())}</b> right now.\n"
+                "The market-data provider may be temporarily rate-limited, or the symbol may not be supported. "
+                "Try again shortly, or use <code>crypto:BTC</code> / <code>stock:AAPL</code> to choose the market.",
                 parse_mode=ParseMode.HTML,
             )
         except Exception as e:

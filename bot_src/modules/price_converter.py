@@ -12,6 +12,7 @@ Sources:
 import asyncio
 import io
 import time
+import math
 import logging
 from typing import Optional, Dict, Any, Tuple, List
 
@@ -39,6 +40,21 @@ _FX_CACHE: Dict[str, Tuple[float, float]] = {}
 _FX_TTL = 600  # 10 minutes
 
 CG_BASE = "https://api.coingecko.com/api/v3"
+KRAKEN_BASE = "https://api.kraken.com/0/public"
+
+# Kraken is a no-key public fallback for common spot coins when CoinGecko
+# rate-limits the bot. Values are Kraken's accepted pair aliases.
+KRAKEN_USD_PAIRS = {
+    "btc": "XBTUSD", "bitcoin": "XBTUSD",
+    "eth": "ETHUSD", "ethereum": "ETHUSD",
+    "ton": "TONUSD", "sol": "SOLUSD", "xrp": "XRPUSD",
+    "ada": "ADAUSD", "doge": "XDGUSD", "shib": "SHIBUSD",
+    "trx": "TRXUSD", "dot": "DOTUSD", "ltc": "LTCUSD",
+    "link": "LINKUSD", "avax": "AVAXUSD", "atom": "ATOMUSD",
+    "bch": "BCHUSD", "etc": "ETCUSD", "xmr": "XMRUSD",
+    "xlm": "XLMUSD", "uni": "UNIUSD", "apt": "APTUSD",
+    "op": "OPUSD", "arb": "ARBUSD", "sui": "SUIUSD",
+}
 
 # Common-symbol → coingecko-id overrides for the obvious cases where the
 # CoinGecko `symbol` field collides (many obscure tokens reuse popular tickers).
@@ -191,6 +207,7 @@ async def _fetch_crypto_price(
         params = {"ids": coin_id, "vs_currencies": vs, "include_24hr_change": "true", "include_market_cap": "true", "include_24hr_vol": "true"}
         async with session.get(url, params=params, timeout=aiohttp.ClientTimeout(total=15)) as r:
             if r.status != 200:
+                log.warning("CoinGecko price returned HTTP %s for %s", r.status, coin_id)
                 return None
             data = await r.json(content_type=None)
         bucket = data.get(coin_id)
@@ -215,10 +232,13 @@ async def _fetch_crypto_price(
                 hd = await r.json(content_type=None)
                 for ts_ms, p in hd.get("prices", []):
                     history.append((ts_ms / 1000.0, float(p)))
+            else:
+                log.warning("CoinGecko history returned HTTP %s for %s", r.status, coin_id)
     except Exception as e:
         log.warning("coingecko history fetch failed: %s", e)
     return {
         "kind": "crypto",
+        "source": "CoinGecko",
         "id": coin_id,
         "symbol": (symbol or coin_id).upper(),
         "name": name or coin_id.replace("-", " ").title(),
@@ -227,6 +247,87 @@ async def _fetch_crypto_price(
         "market_cap": market_cap,
         "volume_24h": volume,
         "vs": vs,
+        "history": history,
+    }
+
+
+async def _fetch_kraken_price(
+    session: aiohttp.ClientSession,
+    query: str,
+    symbol: Optional[str] = None,
+    name: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Get a USD quote and hourly history from Kraken for common crypto."""
+    key = query.strip().lower()
+    if key.startswith("crypto:"):
+        key = key.split(":", 1)[1].strip()
+    pair = KRAKEN_USD_PAIRS.get(key)
+    if not pair:
+        return None
+
+    try:
+        async with session.get(
+            f"{KRAKEN_BASE}/Ticker",
+            params={"pair": pair},
+            timeout=aiohttp.ClientTimeout(total=8),
+        ) as response:
+            if response.status != 200:
+                log.warning("Kraken ticker returned HTTP %s for %s", response.status, pair)
+                return None
+            payload = await response.json(content_type=None)
+        if payload.get("error"):
+            log.warning("Kraken ticker rejected %s: %s", pair, payload["error"])
+            return None
+        results = payload.get("result") or {}
+        ticker = next(iter(results.values()), None)
+        if not isinstance(ticker, dict):
+            return None
+        price = float(ticker["c"][0])
+        opening = float(ticker["o"])
+        if not math.isfinite(price) or price <= 0:
+            return None
+        change = ((price - opening) / opening * 100.0) if opening > 0 else None
+    except Exception as exc:
+        log.warning("Kraken ticker lookup failed for %s: %s", pair, exc)
+        return None
+
+    history: List[Tuple[float, float]] = []
+    try:
+        async with session.get(
+            f"{KRAKEN_BASE}/OHLC",
+            params={"pair": pair, "interval": 60},
+            timeout=aiohttp.ClientTimeout(total=12),
+        ) as response:
+            if response.status == 200:
+                payload = await response.json(content_type=None)
+                if not payload.get("error"):
+                    result = payload.get("result") or {}
+                    candles = next(
+                        (value for key, value in result.items() if key != "last"),
+                        [],
+                    )
+                    for candle in candles[-168:]:
+                        try:
+                            ts, close = float(candle[0]), float(candle[4])
+                            if math.isfinite(ts) and math.isfinite(close) and close > 0:
+                                history.append((ts, close))
+                        except (IndexError, TypeError, ValueError):
+                            continue
+    except Exception as exc:
+        # A current quote is still useful when the chart endpoint is down.
+        log.warning("Kraken history lookup failed for %s: %s", pair, exc)
+
+    return {
+        "kind": "crypto",
+        "source": "Kraken",
+        "id": key,
+        "symbol": (symbol or key).upper(),
+        "name": name or (symbol or key).upper(),
+        "price": price,
+        "change_24h_pct": change,
+        "market_cap": None,
+        "volume_24h": None,
+        "vs": "usd",
         "history": history,
     }
 
@@ -281,6 +382,7 @@ def _yf_lookup_sync(ticker: str) -> Optional[Dict[str, Any]]:
                 pass
         return {
             "kind": "stock",
+            "source": "Yahoo Finance",
             "id": ticker.upper(),
             "symbol": ticker.upper(),
             "name": name,
@@ -475,8 +577,10 @@ async def fetch_quote(symbol: str, vs: str = "usd") -> Optional[Dict[str, Any]]:
             # One quick retry on transient CoinGecko failure (rate-limit, etc.)
             data = await _fetch_crypto_price(session, coin_id, fetch_vs, symbol=sym, name=name)
             if not data:
-                await asyncio.sleep(1.2)
-                data = await _fetch_crypto_price(session, coin_id, fetch_vs, symbol=sym, name=name)
+                # Waiting and retrying the same rate-limited API makes a group
+                # outage slower for every caller. Fall back immediately to a
+                # second public source for common spot coins instead.
+                data = await _fetch_kraken_price(session, symbol, symbol=sym, name=name)
             if data:
                 native = (data.get("vs") or "usd").lower()
                 if vs != native:
@@ -535,6 +639,7 @@ def format_caption(amount: float, target_vs: str, data: Dict[str, Any]) -> str:
     else:
         note = ""
 
+    source = _html.escape(str(data.get("source") or "market data provider"))
     return (
         f"{kind_emoji} <b>{name}</b> ({sym})\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
@@ -542,5 +647,5 @@ def format_caption(amount: float, target_vs: str, data: Dict[str, Any]) -> str:
         f"📍 <b>1 {sym}</b> = {_fmt_price(price, vs)}{chg_str}"
         f"{extra}{note}\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"<i>Live • powered by CoinGecko / Yahoo Finance</i>"
+        f"<i>Live • powered by {source}</i>"
     )
