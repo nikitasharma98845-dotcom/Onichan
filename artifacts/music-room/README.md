@@ -61,6 +61,22 @@ YouTube availability and embedding restrictions vary by video and region.
 
 ## Player and queue controls
 
+- Each new request asks whether to use **Video** or **Audio**; this changes only
+  that listener's request form, not the currently playing track or anyone else's
+  playback. Video requests use the official YouTube embed and can search or
+  queue YouTube recordings as before.
+- **Audio requests** take a direct public HTTPS MP3, M4A, AAC, OGG, OPUS or WAV
+  link, a title and the listener's permission to share it with the room. Links
+  to YouTube and Spotify are not extracted or converted. The room measures
+  finite browser-readable duration and limits tracks to four hours.
+- Audio links are loaded by each listener's own Mini App directly from the
+  selected host. The server validates HTTPS and public DNS addresses but does
+  not download, extract or proxy audio. The host sees connections from
+  listeners; users should only share audio they have permission to use.
+- Direct audio shares the room's queue, seek clock and host/admin transport.
+  Local device volume and autoplay permission remain per-listener. The
+  embedded Mini App does not guarantee continued playback when Telegram or
+  the operating system suspends it in the background.
 - Host/admin: previous/restart, play/pause/resume, next, seek, shuffle, and
   repeat off / queue / one. Previous restarts after **more than three seconds**;
   otherwise it revisits retained history. At the first song it restarts;
