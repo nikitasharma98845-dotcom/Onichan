@@ -5,3 +5,4 @@
 - [Cancellation privacy](cancellation-privacy.md) — Python 3.14 shielded cancellations can log raw errors even when the inner exception is later consumed.
 - [Anthropic transport compatibility](anthropic-transport-compatibility.md) — native adapters and SDKs can use different HTTPX types; verify real client construction offline.
 - [OpenAPI payload schemas](openapi-payload-schemas.md) — named payloads avoid duplicate exports; shared allOf bases must remain extensible.
+- [Free Music Room access](music-room-access.md) — the music player is free for everyone; distinguish bot access from provider playback restrictions.
