@@ -4020,7 +4020,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if user.id == OWNER_ID and OWNER_ID > 0:
         text += (
             "\n🤖 <b>OWNER TOOLS</b>\n"
-            "/agent — private Claude text chat\n"
+            "/agent — owner-only AI chat (private or group)\n"
             "/vps — check SSH reachability from a .txt file\n"
         )
     

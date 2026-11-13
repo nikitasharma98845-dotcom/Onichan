@@ -43,7 +43,7 @@ class AgentChatTests(unittest.IsolatedAsyncioTestCase):
         self.document_reply = SimpleNamespace(delete=AsyncMock())
         self.message = SimpleNamespace(
             text="Hello", from_user=SimpleNamespace(id=12345),
-            chat=SimpleNamespace(type="private"),
+            chat=SimpleNamespace(type="private", id=12345),
             reply_text=AsyncMock(return_value=self.status),
             reply_document=AsyncMock(return_value=self.document_reply),
             photo=[], document=None, caption=None,
@@ -94,11 +94,42 @@ class AgentChatTests(unittest.IsolatedAsyncioTestCase):
         self.create.assert_not_awaited()
         self.assertFalse(agent_chat._active_users)
 
-    async def test_owner_group_is_refused_without_api_call(self):
-        self.update.effective_chat = SimpleNamespace(type="group")
+    async def test_owner_can_start_agent_in_group(self):
+        self.update.effective_chat = SimpleNamespace(type="group", id=-1001)
         await agent_chat.agent_command(self.update, self.context)
         self.create.assert_not_awaited()
-        self.assertFalse(agent_chat._active_users)
+        self.assertIn((12345, "group", -1001), agent_chat._active_users)
+        self.assertIn("visible to everyone", self.message.reply_text.await_args.args[0])
+
+    async def test_group_history_is_separate_from_private_history(self):
+        await self.start()
+        private_key = agent_chat.AGENT_HISTORY_KEY
+        self.context.user_data[private_key] = [{"role": "user", "content": "private context"}]
+        self.update.effective_chat = SimpleNamespace(type="group", id=-1001)
+        await agent_chat.agent_command(self.update, self.context)
+        self.context.args = ["group question"]
+        await agent_chat.agent_command(self.update, self.context)
+
+        messages = self.create.await_args.args[0]
+        self.assertEqual(messages[0]["content"], "group question")
+        self.assertEqual(self.context.user_data[private_key][0]["content"], "private context")
+        self.assertIn("hermes_agent_history:-1001", self.context.user_data)
+
+    async def test_group_followups_require_reply_to_this_bot(self):
+        self.update.effective_chat = SimpleNamespace(type="group", id=-1001)
+        await agent_chat.agent_command(self.update, self.context)
+        message = self.message
+        message.chat = self.update.effective_chat
+        message.from_user = SimpleNamespace(id=12345)
+        message.reply_to_message = None
+        message.get_bot = lambda: SimpleNamespace(id=555)
+        session_filter = agent_chat._ActiveOwnerSessionFilter()
+        self.assertFalse(session_filter.filter(message))
+
+        message.reply_to_message = SimpleNamespace(from_user=SimpleNamespace(id=555, is_bot=True))
+        self.assertTrue(session_filter.filter(message))
+        message.reply_to_message = SimpleNamespace(from_user=SimpleNamespace(id=777, is_bot=True))
+        self.assertFalse(session_filter.filter(message))
 
     async def test_start_reset_exit_and_filter(self):
         await agent_chat.agent_command(self.update, self.context)
@@ -284,7 +315,7 @@ class AgentChatTests(unittest.IsolatedAsyncioTestCase):
         self.update.effective_user = SimpleNamespace(id=999)
         await agent_chat.agent_message(self.update, self.context)
         self.update.effective_user = self.message.from_user
-        self.update.effective_chat = SimpleNamespace(type="group")
+        self.update.effective_chat = SimpleNamespace(type="group", id=-1001)
         await agent_chat.agent_message(self.update, self.context)
         self.create.assert_not_awaited()
         photo.get_file.assert_not_awaited()
@@ -415,7 +446,7 @@ class AgentChatTests(unittest.IsolatedAsyncioTestCase):
         replies = [call.args[0] for call in self.message.reply_text.await_args_list]
         self.assertIn("chat ended", replies[-2])
         self.assertIn("Hermes is ready", replies[-1])
-        self.assertIn(12345, agent_chat._active_users)
+        self.assertIn((12345, "private", 12345), agent_chat._active_users)
         self.assertNotIn(agent_chat.AGENT_HISTORY_KEY, self.context.user_data)
 
     async def test_overlapping_prompt_is_refused(self):
@@ -452,7 +483,7 @@ class AgentChatTests(unittest.IsolatedAsyncioTestCase):
         await agent_chat.agent_exit(self.update, self.context)
         self.create.assert_not_awaited()
         self.assertEqual(len(self.context.user_data[agent_chat.AGENT_HISTORY_KEY]), 1)
-        self.assertIn(12345, agent_chat._active_users)
+        self.assertIn((12345, "private", 12345), agent_chat._active_users)
 
     async def test_shutdown_clears_history_and_closes_workers(self):
         await self.start()

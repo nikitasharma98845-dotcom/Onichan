@@ -63,13 +63,15 @@ _SYSTEM_PROMPT = (
     "Never include markdown fences or prose outside that JSON for code requests."
 )
 
-_active_users: set[int] = set()
-_in_flight: set[int] = set()
-_session_versions: dict[int, int] = {}
-_jobs: dict[int, asyncio.Task] = {}
-_session_data: dict[int, dict] = {}
-_delivery_locks: dict[int, asyncio.Lock] = {}
-_control_locks: dict[int, asyncio.Lock] = {}
+SessionKey = tuple[int, str, int]
+
+_active_users: set[SessionKey] = set()
+_in_flight: set[SessionKey] = set()
+_session_versions: dict[SessionKey, int] = {}
+_jobs: dict[SessionKey, asyncio.Task] = {}
+_session_data: dict[SessionKey, dict] = {}
+_delivery_locks: dict[SessionKey, asyncio.Lock] = {}
+_control_locks: dict[SessionKey, asyncio.Lock] = {}
 
 
 def _owner_id() -> int:
@@ -79,13 +81,25 @@ def _owner_id() -> int:
         return 0
 
 
-def _is_owner_private(update: Update) -> bool:
+def _is_owner(update: Update) -> bool:
     user, chat, owner_id = update.effective_user, update.effective_chat, _owner_id()
-    return bool(user and chat and owner_id > 0 and user.id == owner_id and chat.type == "private")
+    return bool(user and chat and owner_id > 0 and user.id == owner_id)
 
 
-def _is_current(user_id: int, version: int) -> bool:
-    return user_id in _active_users and _session_versions.get(user_id, 0) == version
+def _session_key(update: Update) -> SessionKey:
+    user, chat = update.effective_user, update.effective_chat
+    if user is None or chat is None:
+        raise ValueError("A Hermes session requires a user and chat")
+    return (user.id, chat.type, chat.id)
+
+
+def _history_key(session_key: SessionKey) -> str:
+    _, chat_type, chat_id = session_key
+    return AGENT_HISTORY_KEY if chat_type == "private" else f"{AGENT_HISTORY_KEY}:{chat_id}"
+
+
+def _is_current(session_key: SessionKey, version: int) -> bool:
+    return session_key in _active_users and _session_versions.get(session_key, 0) == version
 
 
 def _telegram_units(text: str) -> int:
@@ -116,17 +130,17 @@ def _split_for_telegram(text: str) -> list[str]:
     return chunks or ["Hermes returned an empty response."]
 
 
-def _history(context: CallbackContext) -> list[dict[str, Any]]:
-    return trim_history(context.user_data.get(AGENT_HISTORY_KEY, []))
+def _history(context: CallbackContext, session_key: SessionKey) -> list[dict[str, Any]]:
+    return trim_history(context.user_data.get(_history_key(session_key), []))
 
 
 async def _deliver(
-    user_id: int, version: int, send: Callable[[], Awaitable[Any]]
+    session_key: SessionKey, version: int, send: Callable[[], Awaitable[Any]]
 ) -> Any:
     """Finish an already-started Telegram send before reset/exit is acknowledged."""
-    lock = _delivery_locks.setdefault(user_id, asyncio.Lock())
+    lock = _delivery_locks.setdefault(session_key, asyncio.Lock())
     async with lock:
-        if not _is_current(user_id, version):
+        if not _is_current(session_key, version):
             return None
         operation = asyncio.create_task(send())
         # A proxy future protects an in-progress Telegram send from cancellation
@@ -166,7 +180,7 @@ async def _deliver(
             # before our await consumed it. Never leave that error for raw logs.
             if completion.done() and not completion.cancelled():
                 completion.exception()
-        if not _is_current(user_id, version) and result is not None:
+        if not _is_current(session_key, version) and result is not None:
             delete = getattr(result, "delete", None)
             if delete is not None:
                 try:
@@ -180,12 +194,12 @@ async def _deliver(
 
 
 async def _replace_or_reply(
-    message: Message, status: Any, text: str, user_id: int, version: int
+    message: Message, status: Any, text: str, session_key: SessionKey, version: int
 ) -> Any:
     if status is not None:
         try:
             return await _deliver(
-                user_id, version,
+                session_key, version,
                 lambda: status.edit_text(text, parse_mode=None, disable_web_page_preview=True),
             )
         except asyncio.CancelledError:
@@ -193,7 +207,7 @@ async def _replace_or_reply(
         except Exception:
             log.info("Could not replace the Hermes status message")
     return await _deliver(
-        user_id, version,
+        session_key, version,
         lambda: message.reply_text(text, parse_mode=None, disable_web_page_preview=True),
     )
 
@@ -236,21 +250,25 @@ async def _process_request(
     update: Update, context: ContextTypes.DEFAULT_TYPE, prompt: str,
     version: int, with_image: bool, code_request: bool,
 ) -> None:
-    message, user_id = update.effective_message, update.effective_user.id
+    message = update.effective_message
+    session_key = _session_key(update)
     status = None
     try:
         status = await _deliver(
-            user_id, version, lambda: message.reply_text("Hermes is thinking…", parse_mode=None),
+            session_key, version,
+            lambda: message.reply_text("Hermes is thinking…", parse_mode=None),
         )
-        if not _is_current(user_id, version):
+        if not _is_current(session_key, version):
             return
         content: str | list[dict[str, Any]] = prompt
         if with_image:
             block = await _image_content(message)
-            if not _is_current(user_id, version):
+            if not _is_current(session_key, version):
                 return
             content = [{"type": "text", "text": prompt}, block]
-        messages = trim_history([*_history(context), {"role": "user", "content": content}])
+        messages = trim_history([
+            *_history(context, session_key), {"role": "user", "content": content},
+        ])
         if not messages or messages[-1]["role"] != "user":
             raise ValueError("The request exceeds the conversation memory limit")
         system_prompt = _SYSTEM_PROMPT
@@ -260,7 +278,7 @@ async def _process_request(
                 "use the HERMES_CODE_BUNDLE prefix and JSON format even for clarification or refusal."
             )
         answer = (await hermes_runtime.generate(messages, system_prompt)).strip()
-        if not _is_current(user_id, version):
+        if not _is_current(session_key, version):
             return
         if not answer:
             raise hermes_runtime.HermesResponseError("empty_response")
@@ -279,39 +297,39 @@ async def _process_request(
         if _telegram_units(visible) > MAX_TEXT_OUTPUT_UNITS:
             raise CodeOutputError("Hermes' reply is too long. Please ask for a shorter response.")
         chunks = _split_for_telegram(visible)
-        await _replace_or_reply(message, status, chunks[0], user_id, version)
+        await _replace_or_reply(message, status, chunks[0], session_key, version)
         for chunk in chunks[1:]:
-            if not _is_current(user_id, version):
+            if not _is_current(session_key, version):
                 return
             await _deliver(
-                user_id, version,
+                session_key, version,
                 lambda text=chunk: message.reply_text(
                     text, parse_mode=None, disable_web_page_preview=True,
                 ),
             )
-        if download is not None and _is_current(user_id, version):
+        if download is not None and _is_current(session_key, version):
             # Only generated UTF-8 content, never a model-selected local file.
             with io.BytesIO(download.data) as buffer:
                 attachment = InputFile(buffer, filename=download.filename)
                 await _deliver(
-                    user_id, version,
+                    session_key, version,
                     lambda: message.reply_document(
                         document=attachment, caption=REVIEW_NOTICE, parse_mode=None,
                     ),
                 )
-        if _is_current(user_id, version):
-            context.user_data[AGENT_HISTORY_KEY] = trim_history([
+        if _is_current(session_key, version):
+            context.user_data[_history_key(session_key)] = trim_history([
                 *messages, {"role": "assistant", "content": answer},
             ])
     except asyncio.CancelledError:
         raise
     except (ImageValidationError, CodeOutputError) as exc:
-        await _replace_or_reply(message, status, str(exc), user_id, version)
+        await _replace_or_reply(message, status, str(exc), session_key, version)
     except hermes_runtime.HermesUnavailableError:
         await _replace_or_reply(
             message, status,
             "Hermes is unavailable on this bot. Its runtime or managed AI connection needs setup.",
-            user_id, version,
+            session_key, version,
         )
     except Exception as exc:
         # No prompt, image, model reply, download, credential, or API URL in logs.
@@ -319,7 +337,7 @@ async def _process_request(
         try:
             await _replace_or_reply(
                 message, status, "Hermes couldn't complete that request. Please try again shortly.",
-                user_id, version,
+                session_key, version,
             )
         except Exception as delivery_error:
             log.warning("Hermes error delivery failed (%s)", type(delivery_error).__name__)
@@ -335,9 +353,12 @@ async def _send_prompt(
 ) -> None:
     message = update.effective_message
     user = update.effective_user
-    if message is None or user is None or not _is_owner_private(update) or user.id not in _active_users:
+    if message is None or user is None:
         return
-    if user.id in _in_flight:
+    session_key = _session_key(update)
+    if not _is_owner(update) or session_key not in _active_users:
+        return
+    if session_key in _in_flight:
         await message.reply_text("A Hermes request is already running. Please wait.", parse_mode=None)
         return
     if len(prompt) > MAX_INPUT_CHARS:
@@ -347,25 +368,25 @@ async def _send_prompt(
         )
         return
 
-    _in_flight.add(user.id)
-    version = _session_versions.get(user.id, 0)
+    _in_flight.add(session_key)
+    version = _session_versions.get(session_key, 0)
     task = asyncio.create_task(
         _process_request(update, context, prompt, version, with_image, code_request),
     )
-    _jobs[user.id] = task
+    _jobs[session_key] = task
     try:
         await task
     except asyncio.CancelledError:
-        if _is_current(user.id, version):
+        if _is_current(session_key, version):
             raise
     except Exception as exc:
         # Contain Telegram delivery failures so the app's generic error handler
         # cannot log an Update containing private assistant text or media.
         log.warning("Hermes handler failed (%s)", type(exc).__name__)
     finally:
-        if _jobs.get(user.id) is task:
-            _jobs.pop(user.id, None)
-            _in_flight.discard(user.id)
+        if _jobs.get(session_key) is task:
+            _jobs.pop(session_key, None)
+            _in_flight.discard(session_key)
 
 
 async def agent_command(
@@ -374,12 +395,8 @@ async def agent_command(
     message = update.effective_message
     if message is None:
         return
-    if not _is_owner_private(update):
-        user = update.effective_user
-        if user and user.id == _owner_id():
-            await message.reply_text("Use /agent in a private chat.")
-        else:
-            await message.reply_text("This command is available to the bot owner only.")
+    if not _is_owner(update):
+        await message.reply_text("This command is available to the bot owner only.")
         return
 
     try:
@@ -391,20 +408,31 @@ async def agent_command(
         )
         return
     prompt = " ".join(context.args or []).strip()
-    user_id = update.effective_user.id
-    async with _control_locks.setdefault(user_id, asyncio.Lock()):
+    session_key = _session_key(update)
+    async with _control_locks.setdefault(session_key, asyncio.Lock()):
         context.user_data[AGENT_ACTIVE_KEY] = True
-        _active_users.add(user_id)
-        _session_data[user_id] = context.user_data
+        _active_users.add(session_key)
+        _session_data[session_key] = context.user_data
         if not prompt:
+            group_note = (
+                " In groups, Hermes replies are visible to everyone; reply to a Hermes message "
+                "to continue the conversation in this group."
+                if update.effective_chat.type in {"group", "supergroup"} else ""
+            )
             await message.reply_text(
                 "Hermes is ready. Send text, a photo, or a JPEG/PNG/WebP image document (up to 5 MiB).\n"
                 "Ask for code to receive a downloadable file or ZIP, or use /agent_code <task>.\n"
                 "Generated code is for review only and is never executed.\n"
-                "Use /agent_reset to clear chat history or /agent_exit to end the session.",
+                "Use /agent_reset to clear chat history or /agent_exit to end the session."
+                + group_note,
                 parse_mode=None,
             )
             return
+        if update.effective_chat.type in {"group", "supergroup"}:
+            await message.reply_text(
+                "Hermes replies here are visible to everyone in this group.",
+                parse_mode=None,
+            )
     # Never hold the control lock during generation: reset/exit must cancel it.
     await _send_prompt(update, context, prompt)
 
@@ -413,9 +441,9 @@ async def agent_code(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     message = update.effective_message
     if message is None:
         return
-    if not _is_owner_private(update):
+    if not _is_owner(update):
         await message.reply_text(
-            "This command is available to the bot owner in a private chat only.", parse_mode=None,
+            "This command is available to the bot owner only.", parse_mode=None,
         )
         return
     try:
@@ -424,13 +452,13 @@ async def agent_code(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await message.reply_text("Hermes is unavailable on this bot. Its runtime needs setup.", parse_mode=None)
         return
     prompt = " ".join(context.args or []).strip()
-    user_id = update.effective_user.id
-    async with _control_locks.setdefault(user_id, asyncio.Lock()):
+    session_key = _session_key(update)
+    async with _control_locks.setdefault(session_key, asyncio.Lock()):
         context.user_data[AGENT_ACTIVE_KEY] = True
-        _active_users.add(user_id)
-        _session_data[user_id] = context.user_data
+        _active_users.add(session_key)
+        _session_data[session_key] = context.user_data
         if not prompt:
-            if not _history(context):
+            if not _history(context, session_key):
                 await message.reply_text(
                     "Use /agent_code <task>, or send an image in /agent mode first. "
                     "Code is generated for review and never executed.", parse_mode=None,
@@ -440,13 +468,18 @@ async def agent_code(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
                 "Generate downloadable code for the most recent image or request. "
                 "If requirements are unclear, ask for clarification rather than guessing."
             )
+        if update.effective_chat.type in {"group", "supergroup"}:
+            await message.reply_text(
+                "Hermes replies and generated files here are visible to everyone in this group.",
+                parse_mode=None,
+            )
     await _send_prompt(update, context, prompt, code_request=True)
 
 
 async def agent_message(
     update: Update, context: ContextTypes.DEFAULT_TYPE
 ) -> None:
-    if not _is_owner_private(update) or update.effective_user.id not in _active_users:
+    if not _is_owner(update) or _session_key(update) not in _active_users:
         return
     message = update.effective_message
     if message is None:
@@ -473,17 +506,19 @@ async def agent_message(
         raise ApplicationHandlerStop
 
 
-async def _clear_session(user_id: int, context: ContextTypes.DEFAULT_TYPE, *, active: bool) -> None:
-    _session_versions[user_id] = _session_versions.get(user_id, 0) + 1
-    context.user_data.pop(AGENT_HISTORY_KEY, None)
+async def _clear_session(
+    session_key: SessionKey, context: ContextTypes.DEFAULT_TYPE, *, active: bool
+) -> None:
+    _session_versions[session_key] = _session_versions.get(session_key, 0) + 1
+    context.user_data.pop(_history_key(session_key), None)
     context.user_data[AGENT_ACTIVE_KEY] = active
     if active:
-        _active_users.add(user_id)
-        _session_data[user_id] = context.user_data
+        _active_users.add(session_key)
+        _session_data[session_key] = context.user_data
     else:
-        _active_users.discard(user_id)
-        _session_data.pop(user_id, None)
-    task = _jobs.get(user_id)
+        _active_users.discard(session_key)
+        _session_data.pop(session_key, None)
+    task = _jobs.get(session_key)
     if task is not None and not task.done():
         task.cancel()
         try:
@@ -493,7 +528,7 @@ async def _clear_session(user_id: int, context: ContextTypes.DEFAULT_TYPE, *, ac
         except Exception as exc:
             log.warning("Hermes cancellation failed (%s)", type(exc).__name__)
     # Any already-started Telegram send is reaped before the command's reply.
-    async with _delivery_locks.setdefault(user_id, asyncio.Lock()):
+    async with _delivery_locks.setdefault(session_key, asyncio.Lock()):
         pass
 
 
@@ -503,14 +538,14 @@ async def agent_reset(
     message = update.effective_message
     if message is None:
         return
-    if not _is_owner_private(update):
-        await message.reply_text("This command is available to the bot owner in a private chat only.")
+    if not _is_owner(update):
+        await message.reply_text("This command is available to the bot owner only.")
         return
-    user_id = update.effective_user.id
-    async with _control_locks.setdefault(user_id, asyncio.Lock()):
-        await _clear_session(user_id, context, active=True)
+    session_key = _session_key(update)
+    async with _control_locks.setdefault(session_key, asyncio.Lock()):
+        await _clear_session(session_key, context, active=True)
         await message.reply_text(
-            "Text and image history cleared. Send a message to start a new conversation.",
+            "Text and image history for this chat cleared. Send a message to start a new conversation.",
             parse_mode=None,
         )
 
@@ -521,12 +556,12 @@ async def agent_exit(
     message = update.effective_message
     if message is None:
         return
-    if not _is_owner_private(update):
-        await message.reply_text("This command is available to the bot owner in a private chat only.")
+    if not _is_owner(update):
+        await message.reply_text("This command is available to the bot owner only.")
         return
-    user_id = update.effective_user.id
-    async with _control_locks.setdefault(user_id, asyncio.Lock()):
-        await _clear_session(user_id, context, active=False)
+    session_key = _session_key(update)
+    async with _control_locks.setdefault(session_key, asyncio.Lock()):
+        await _clear_session(session_key, context, active=False)
         await message.reply_text("Hermes chat ended. Text and image history was cleared.", parse_mode=None)
 
 
@@ -535,17 +570,34 @@ class _ActiveOwnerSessionFilter(filters.MessageFilter):
 
     def filter(self, message: Message) -> bool:
         owner_id = _owner_id()
-        return bool(
+        if not (
             owner_id > 0
             and message.from_user
             and message.from_user.id == owner_id
-            and message.chat.type == "private"
-            and owner_id in _active_users
-        )
+            and message.chat
+        ):
+            return False
+        session_key = (owner_id, message.chat.type, message.chat.id)
+        if session_key not in _active_users:
+            return False
+        if message.chat.type == "private":
+            return True
+        if message.chat.type not in {"group", "supergroup"}:
+            return False
+
+        reply = message.reply_to_message
+        sender = getattr(reply, "from_user", None) if reply else None
+        get_bot = getattr(message, "get_bot", None)
+        if sender is None or not getattr(sender, "is_bot", False) or get_bot is None:
+            return False
+        try:
+            return sender.id == get_bot().id
+        except Exception:
+            return False
 
 
 def register_agent_handlers(application: Application) -> None:
-    """Register before general handlers so active text/media stays private."""
+    """Register before general handlers so active owner text/media stays scoped."""
     async def stop_after(handler, update, context):
         try:
             await handler(update, context)
@@ -572,8 +624,8 @@ def register_agent_handlers(application: Application) -> None:
 
 async def close_agent_client() -> None:
     """Close workers and remove all RAM-only text/image state on bot shutdown."""
-    for user_id in set(_active_users) | set(_jobs):
-        _session_versions[user_id] = _session_versions.get(user_id, 0) + 1
+    for session_key in set(_active_users) | set(_jobs):
+        _session_versions[session_key] = _session_versions.get(session_key, 0) + 1
     _active_users.clear()
     tasks = list(_jobs.values())
     for task in tasks:
@@ -581,8 +633,8 @@ async def close_agent_client() -> None:
     if tasks:
         await asyncio.gather(*tasks, return_exceptions=True)
     await hermes_runtime.close_runtime()
-    for data in _session_data.values():
-        data.pop(AGENT_HISTORY_KEY, None)
+    for session_key, data in _session_data.items():
+        data.pop(_history_key(session_key), None)
         data.pop(AGENT_ACTIVE_KEY, None)
     _session_data.clear()
     _jobs.clear()
